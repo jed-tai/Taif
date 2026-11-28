@@ -73,6 +73,11 @@ button{font-family:inherit;color:inherit}
 .pl.r3 span{font:400 10.5px var(--font);color:#51636d}
 .pl.r3 i{width:3px;height:3px;left:-1.5px;top:-1.5px}
 
+#basebtn{position:absolute;z-index:1000;left:10px;top:calc(160px + env(safe-area-inset-top,0px));border:0;border-radius:10px;padding:9px 12px;font:700 12px var(--font);background:var(--panel);color:var(--ink);box-shadow:0 1px 6px rgba(16,48,63,.25);cursor:pointer}
+#basebtn[aria-pressed=true]{background:var(--ink);color:#fff}
+#lblstat{position:absolute;z-index:1000;left:50%;transform:translateX(-50%);top:calc(60px + env(safe-area-inset-top,0px));border:0;border-radius:14px;padding:6px 14px;font:500 12px var(--font);background:var(--ink);color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.3);cursor:pointer}
+#lblstat[hidden]{display:none}
+
 /* الحالة */
 #status{position:absolute;z-index:1100;left:50%;top:42%;transform:translate(-50%,-50%);width:min(320px,86vw);background:var(--panel);border-radius:16px;padding:18px;text-align:center;box-shadow:0 6px 28px rgba(16,48,63,.35);font:500 14px/1.7 var(--font)}
 #status[hidden]{display:none}
@@ -102,6 +107,8 @@ button{font-family:inherit;color:inherit}
   </select>
 </div>
 
+<button id="basebtn" aria-pressed="false">خريطة تفصيلية</button>
+<button id="lblstat" hidden></button>
 <div id="status" role="status"><span id="stxt">جاري تحميل التوقعات…</span><div class="pb"><i id="pbar"></i></div></div>
 
 <div id="bottom">
@@ -122,7 +129,7 @@ button{font-family:inherit;color:inherit}
     </div>
     <div class="legend"><span>أقل</span><div class="bar"><canvas id="lg" width="320" height="10"></canvas></div><span id="unit">ملم/ساعة</span></div>
     <div class="ticks" id="ticks"></div>
-    <div class="foot">التوقعات احتمالية وتقل دقتها كلما ابتعد الموعد، والله أعلم. خريطة © مساهمو <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> وCARTO | بيانات: <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a></div>
+    <div class="foot">التوقعات احتمالية وتقل دقتها كلما ابتعد الموعد، والله أعلم. خريطة © مساهمو <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> وEsri | بيانات: <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a></div>
   </section>
 </div>
 
@@ -156,9 +163,18 @@ const dateFmt=new Intl.DateTimeFormat('ar-u-nu-latn',{day:'numeric',month:'long'
 function parseT(s){const [d,h]=s.split('T');const [y,m,dd]=d.split('-').map(Number);const [hh,mm]=h.split(':').map(Number);return new Date(Date.UTC(y,m-1,dd,hh,mm));}
 
 /* ---------- الخريطة ---------- */
-const map=L.map('map',{zoomControl:false,attributionControl:false,minZoom:5,maxZoom:12,zoomSnap:0.5,bounceAtZoomLimits:false}).setView([24.3,40.0],6);
+const map=L.map('map',{zoomControl:false,attributionControl:false,minZoom:5,maxZoom:18,zoomSnap:0.5,bounceAtZoomLimits:false,zoomAnimation:false,fadeAnimation:false,markerZoomAnimation:false}).setView([24.3,40.0],6);
 L.control.zoom({position:'topleft'}).addTo(map);
-L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:19,crossOrigin:true}).addTo(map);
+const gray=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:12,maxZoom:19});
+const osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19});
+let osmFull=false;
+const wantOSM=()=>osmFull||map.getZoom()>=9.5;
+function applyBase(){
+  if(wantOSM()){if(!map.hasLayer(osm))osm.addTo(map);if(map.hasLayer(gray))map.removeLayer(gray);}
+  else{if(!map.hasLayer(gray))gray.addTo(map);if(map.hasLayer(osm))map.removeLayer(osm);}
+  $('#basebtn').setAttribute('aria-pressed',osmFull?'true':'false');
+  drawLabels();
+}
 
 /* ---------- لوحة الألوان ---------- */
 const STOPS=[[0,170,215,255,0],[0.1,150,205,255,90],[0.5,90,160,250,150],[1.5,40,110,225,185],[3,30,185,185,200],[5,90,215,70,215],[9,250,230,40,225],[14,255,140,30,235],[20,225,40,40,240]];
@@ -183,48 +199,50 @@ function buildLUT(){
   $('#unit').textContent=mode==='hour'?'ملم/ساعة':'ملم/24 ساعة';
 }
 
-/* ---------- طبقة التظليل ---------- */
-const W=560;
-const mercY=la=>Math.log(Math.tan(Math.PI/4+la*Math.PI/360));
-const yTop=mercY(latMax), yBot=mercY(latMin());
-function latMin(){return G.latMin;}
-const spanLon=(lonMax-G.lonMin)*Math.PI/180;
-const Hh=Math.round(W*(yTop-yBot)/spanLon);
-const cv=document.createElement('canvas');cv.width=W;cv.height=Hh;
-const ctx=cv.getContext('2d');
-const rowI=new Int16Array(Hh), rowF=new Float32Array(Hh), colJ=new Int16Array(W), colF=new Float32Array(W);
-for(let y=0;y<Hh;y++){
-  const my=yTop-(y+0.5)/Hh*(yTop-yBot);
-  const lat=(2*Math.atan(Math.exp(my))-Math.PI/2)*180/Math.PI;
-  const g=Math.min(G.nLat-1.0001,Math.max(0,(lat-G.latMin)/G.step));
-  rowI[y]=Math.floor(g);rowF[y]=g-rowI[y];
-}
-for(let x=0;x<W;x++){
-  const g=Math.min(G.nLon-1.0001,Math.max(0,(x+0.5)/W*(G.nLon-1)));
-  colJ[x]=Math.floor(g);colF[x]=g-colJ[x];
-}
-const overlay=L.imageOverlay('data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==',[[G.latMin,G.lonMin],[latMax,lonMax]],{opacity:1,interactive:false}).addTo(map);
-
+/* ---------- طبقة المطر (canvas بحجم الشاشة) ---------- */
+const S=3,PAD=0.3;
 function fillField(tt){
   if(mode==='hour'){F.set(data.subarray(tt*nPts,(tt+1)*nPts));}
   else{F.fill(0);for(let k=Math.max(0,tt-23);k<=tt;k++){const o=k*nPts;for(let p=0;p<nPts;p++)F[p]+=data[o+p];}}
 }
-function render(){
-  if(!data)return;
-  fillField(t);
-  const img=ctx.createImageData(W,Hh),d=img.data;let q=0;const nL=G.nLon;
-  for(let y=0;y<Hh;y++){
-    const a=rowI[y]*nL,b=a+nL,fy=rowF[y];
-    for(let x=0;x<W;x++){
-      const c=colJ[x],fx=colF[x];
-      const v=(F[a+c]*(1-fx)+F[a+c+1]*fx)*(1-fy)+(F[b+c]*(1-fx)+F[b+c+1]*fx)*fy;
-      let li=0;if(v>0)li=Math.min(LN-1,(Math.sqrt(v/vmax)*(LN-1))|0);
-      const o=li*4;d[q++]=LUT[o];d[q++]=LUT[o+1];d[q++]=LUT[o+2];d[q++]=LUT[o+3];
+const Rain=L.Layer.extend({
+  onAdd(m){
+    this._m=m;const c=this._c=document.createElement('canvas');
+    c.className='leaflet-zoom-hide';c.style.cssText='position:absolute;left:0;top:0;pointer-events:none';
+    m.getPanes().overlayPane.appendChild(c);
+    this._f=()=>this.draw();m.on('moveend zoomend resize',this._f);this.draw();
+  },
+  onRemove(m){m.getPanes().overlayPane.removeChild(this._c);m.off('moveend zoomend resize',this._f);},
+  draw(){
+    const m=this._m;if(!m||!data)return;
+    const sz=m.getSize(),px=Math.round(sz.x*PAD),py=Math.round(sz.y*PAD);
+    const w=Math.ceil((sz.x+2*px)/S),h=Math.ceil((sz.y+2*py)/S),c=this._c;
+    if(c.width!==w||c.height!==h){c.width=w;c.height=h;}
+    c.style.width=(w*S)+'px';c.style.height=(h*S)+'px';
+    L.DomUtil.setPosition(c,m.containerPointToLayerPoint([-px,-py]));
+    const ctx=c.getContext('2d'),img=ctx.createImageData(w,h),d=img.data;
+    const gx=new Float32Array(w),gy=new Float32Array(h);
+    for(let x=0;x<w;x++)gx[x]=(m.containerPointToLatLng([-px+(x+0.5)*S,0]).lng-G.lonMin)/G.step;
+    for(let y=0;y<h;y++)gy[y]=(m.containerPointToLatLng([0,-py+(y+0.5)*S]).lat-G.latMin)/G.step;
+    const nL=G.nLon,mx=G.nLon-1,my=G.nLat-1;let q=0;
+    for(let y=0;y<h;y++){
+      const g=gy[y];
+      if(g<0||g>my){q+=w*4;continue;}
+      const i0=Math.min(Math.floor(g),my-1),fy=g-i0,a=i0*nL,b=a+nL;
+      for(let x=0;x<w;x++,q+=4){
+        const u=gx[x];if(u<0||u>mx)continue;
+        const j0=Math.min(Math.floor(u),mx-1),fx=u-j0;
+        const v=(F[a+j0]*(1-fx)+F[a+j0+1]*fx)*(1-fy)+(F[b+j0]*(1-fx)+F[b+j0+1]*fx)*fy;
+        if(v<=0)continue;
+        const li=Math.min(LN-1,(Math.sqrt(v/vmax)*(LN-1))|0),o=li*4;
+        d[q]=LUT[o];d[q+1]=LUT[o+1];d[q+2]=LUT[o+2];d[q+3]=LUT[o+3];
+      }
     }
+    ctx.putImageData(img,0,0);
   }
-  ctx.putImageData(img,0,0);
-  overlay.setUrl(cv.toDataURL('image/png'));
-}
+});
+const rain=new Rain().addTo(map);
+function render(){if(!data)return;fillField(t);rain.draw();}
 function updateWhen(){
   const d=parseT(times[t]);
   $('#when').firstChild.nodeValue=dayLong.format(d)+' '+hourFmt.format(d);
@@ -398,7 +416,8 @@ const labelsLayer=L.layerGroup().addTo(map);
 const esc=x=>x.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function drawLabels(){
   labelsLayer.clearLayers();
-  const z=map.getZoom(),maxR=z<6?0:(z<7.5?1:(z<9.5?2:3));
+  if(wantOSM())return;
+  const z=map.getZoom(),maxR=z<6?0:(z<7.5?1:2);
   const view=map.getBounds().pad(0.1),arr=[];
   places.forEach(p=>{if(p.r<=maxR&&view.contains([p.lat,p.lon]))arr.push(p);});
   arr.sort((a,c)=>a.r-c.r||(c.pop||0)-(a.pop||0));
@@ -410,37 +429,52 @@ function drawLabels(){
     if(boxes.some(q=>x1<q[2]&&x2>q[0]&&y1<q[3]&&y2>q[1]))continue;
     boxes.push([x1,y1,x2,y2]);
     L.marker([p.lat,p.lon],{interactive:false,keyboard:false,icon:L.divIcon({className:'pl-wrap',iconSize:[0,0],html:'<div class="pl r'+p.r+'"><i></i><span>'+esc(p.name)+'</span></div>'})}).addTo(labelsLayer);
-    if(++n>=260)break;
+    if(++n>=170)break;
   }
 }
-const OVP=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
+const OVP=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter'];
 const fetched=[];
-const RANK={city:0,town:1,village:2,hamlet:3};
-const LEVELS=[null,'city|town','city|town|village','city|town|village|hamlet'];
-const LIMITS=[0,700,1600,2200];
+const RANK={city:0,town:1,village:2};
+const LEVELS=[null,'city|town','city|town|village'];
+const LIMITS=[0,900,2000];
+const AR=/[\u0600-\u06FF]/, ARPART=/[\u0600-\u06FF][\u0600-\u06FF\s]*[\u0600-\u06FF]|[\u0600-\u06FF]/;
+const lbl=$('#lblstat');
+function lblMsg(txt){if(!txt){lbl.hidden=true;return;}lbl.textContent=txt;lbl.hidden=false;}
+lbl.onclick=()=>{fetched.length=0;fetchPlaces();};
+let fetching=false;
 async function fetchPlaces(){
-  const z=map.getZoom(),level=z<7.5?1:(z<9.5?2:3),view=map.getBounds();
+  if(wantOSM()||fetching)return;
+  const z=map.getZoom(),level=z<7.5?1:2,view=map.getBounds();
   if(fetched.some(f=>f.level>=level&&f.b.contains(view)))return;
   const b=view.pad(0.35);
   const bb=[b.getSouth(),b.getWest(),b.getNorth(),b.getEast()].map(v=>v.toFixed(3)).join(',');
-  const q='[out:json][timeout:40];area["ISO3166-1"="SA"][admin_level=2]->.sa;node["place"~"^('+LEVELS[level]+')$"]["name"~"[ء-ي]"]('+bb+')(area.sa);out qt '+LIMITS[level]+';';
+  const q='[out:json][timeout:30];area["ISO3166-1"="SA"][admin_level=2]->.sa;node["place"~"^('+LEVELS[level]+')$"]["name"]('+bb+')(area.sa);out qt '+LIMITS[level]+';';
+  fetching=true;lblMsg('جاري تحميل أسماء المدن والقرى…');
+  let ok=false;
   for(const ep of OVP){
     try{
       const r=await fetch(ep,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});
       if(!r.ok)continue;
       const j=await r.json();
+      if(j.remark&&/error|timed out|out of memory/i.test(j.remark))continue;
       (j.elements||[]).forEach(e=>{
-        const name=(e.tags&&(e.tags['name:ar']||e.tags.name))||'';if(!name)return;
+        const tg=e.tags||{};let name=tg['name:ar']||'';
+        if(!AR.test(name)){const m=(tg.name||'').match(ARPART);name=m?m[0].trim():'';}
+        if(!name)return;
         const bn=baseByName.get(name);if(bn&&Math.abs(bn[0]-e.lat)<0.3&&Math.abs(bn[1]-e.lon)<0.3)return;
-        places.set('o'+e.id,{name,lat:e.lat,lon:e.lon,r:RANK[e.tags.place]||0,pop:parseInt(e.tags.population,10)||0});
+        places.set('o'+e.id,{name,lat:e.lat,lon:e.lon,r:RANK[tg.place]===undefined?2:RANK[tg.place],pop:parseInt(tg.population,10)||0});
       });
-      fetched.push({b,level});drawLabels();return;
+      fetched.push({b,level});ok=true;drawLabels();break;
     }catch(err){}
   }
+  fetching=false;
+  lblMsg(ok?'':'تعذّر تحميل أسماء القرى. اضغط لإعادة المحاولة');
+  if(ok)setTimeout(fetchPlaces,50);
 }
 
 /* ---------- حدود المملكة: إخفاء ما حولها ---------- */
 map.createPane('mask').style.zIndex=450;
+const maskR=L.canvas({pane:'mask',padding:0.3});
 function stitch(ways){
   const key=p=>p.lat+','+p.lon,rings=[],pool=ways.map(w=>w.slice());
   while(pool.length){
@@ -485,8 +519,8 @@ async function loadBorder(){
   }
   if(!rings||!rings.length)return;
   const world=[[-85,-179.9],[-85,179.9],[85,179.9],[85,-179.9]];
-  L.polygon([world].concat(rings),{pane:'mask',interactive:false,stroke:false,fillColor:'#dde7ec',fillOpacity:.94}).addTo(map);
-  rings.forEach(r=>L.polyline(r,{pane:'mask',interactive:false,color:'#6b4a35',weight:1.6,opacity:.9}).addTo(map));
+  L.polygon([world].concat(rings),{renderer:maskR,interactive:false,stroke:false,fillColor:'#dde7ec',fillOpacity:.94}).addTo(map);
+  rings.forEach(r=>L.polyline(r,{renderer:maskR,interactive:false,color:'#6b4a35',weight:1.6,opacity:.9}).addTo(map));
 }
 
 /* إبقاء مركز الخريطة قرب المملكة دون تقييد التكبير */
@@ -496,8 +530,11 @@ function keepNear(){
   if(la!==c.lat||lo!==c.lng)map.panTo([la,lo]);
 }
 let d1,d2;
+map.on('zoomstart',()=>labelsLayer.clearLayers());
+map.on('zoomend',applyBase);
+$('#basebtn').onclick=()=>{osmFull=!osmFull;applyBase();if(!osmFull)fetchPlaces();};
 map.on('moveend',()=>{keepNear();clearTimeout(d1);d1=setTimeout(drawLabels,120);clearTimeout(d2);d2=setTimeout(fetchPlaces,700);});
-drawLabels();fetchPlaces();loadBorder();
+applyBase();fetchPlaces();loadBorder();
 
 /* ---------- البداية ---------- */
 $('#play').innerHTML=ICON_PLAY;
