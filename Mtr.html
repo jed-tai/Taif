@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#10303f">
+<title>توقعات الأمطار في المملكة العربية السعودية</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#10303f; --ink2:#4d6877; --line:#d5e0e6; --red:#d92d2d;
+  --panel:rgba(255,255,255,.95); --blue:#2f6fe0;
+  --font:'IBM Plex Sans Arabic','Segoe UI',Tahoma,system-ui,sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:#dfe9ee;font-family:var(--font);color:var(--ink)}
+#map{position:absolute;inset:0;direction:ltr;background:#cfe3ee}
+.leaflet-tile-pane{filter:saturate(.7) brightness(1.04)}
+.leaflet-top{top:calc(66px + env(safe-area-inset-top,0px))}
+.leaflet-control-zoom{border:none!important;box-shadow:0 1px 6px rgba(16,48,63,.25)!important}
+.leaflet-popup-content-wrapper{border-radius:14px;font-family:var(--font)}
+.leaflet-popup-content{direction:rtl;text-align:right;margin:12px 14px}
+button{font-family:inherit;color:inherit}
+:focus-visible{outline:3px solid #ffb703;outline-offset:2px}
+
+/* الشريط العلوي */
+#top{position:absolute;z-index:1000;top:0;left:0;right:0;padding:calc(10px + env(safe-area-inset-top,0px)) 10px 0;display:flex;gap:8px;pointer-events:none}
+#top>*{pointer-events:auto}
+#q{flex:1;min-width:0;height:44px;border:0;border-radius:22px;padding:0 18px;font:500 15px var(--font);background:var(--panel);color:var(--ink);box-shadow:0 2px 10px rgba(16,48,63,.22)}
+#q::placeholder{color:#7b909c}
+#model{height:44px;border:0;border-radius:22px;padding:0 14px;font:700 14px var(--font);background:var(--ink);color:#fff;box-shadow:0 2px 10px rgba(16,48,63,.3)}
+
+/* الأسفل */
+#bottom{position:absolute;z-index:1000;left:0;right:0;bottom:0;padding:0 10px calc(10px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;align-items:flex-start;gap:8px;pointer-events:none}
+#bottom>*{pointer-events:auto}
+#tag{border:0;background:var(--red);color:#fff;font:700 15px/1.5 var(--font);padding:9px 14px;border-radius:8px;max-width:min(260px,80vw);text-align:center;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.3)}
+#panel{width:100%;max-width:640px;background:var(--panel);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:18px;padding:12px 14px 10px;box-shadow:0 4px 20px rgba(16,48,63,.28)}
+.row{display:flex;align-items:center;gap:10px}
+#play{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:var(--ink);color:#fff;display:grid;place-items:center;cursor:pointer}
+#play svg{width:20px;height:20px;fill:#fff}
+#when{flex:1;font:700 18px var(--font);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#when small{display:block;font:500 11px var(--font);color:var(--ink2)}
+.seg{display:flex;background:#e6eef2;border-radius:10px;padding:2px}
+.seg button{border:0;background:transparent;font:500 12px var(--font);padding:6px 9px;border-radius:8px;cursor:pointer;color:var(--ink2)}
+.seg button.on{background:#fff;color:var(--ink);font-weight:700;box-shadow:0 1px 3px rgba(16,48,63,.2)}
+#speed{flex:none;border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 9px;font:700 12px var(--font);cursor:pointer}
+.tl{direction:ltr;margin-top:8px}
+#slider{width:100%;margin:0;accent-color:var(--ink);height:24px}
+#days{position:relative;height:16px;margin:0 8px}
+#days span{position:absolute;top:0;transform:translateX(-50%);font:500 10.5px var(--font);color:var(--ink2);white-space:nowrap;direction:rtl}
+#days span::before{content:"";position:absolute;left:50%;top:-4px;width:1px;height:4px;background:var(--ink2)}
+.legend{margin-top:6px;display:flex;align-items:center;gap:8px;font:500 11px var(--font);color:var(--ink2)}
+.legend .bar{position:relative;flex:1;height:10px;border-radius:5px;background:#dfe7ec;overflow:visible}
+.legend canvas{width:100%;height:10px;border-radius:5px;display:block}
+.ticks{position:relative;height:14px;margin:2px 52px 0 36px;direction:ltr}
+.ticks span{position:absolute;transform:translateX(-50%);font:500 10px var(--font);color:var(--ink2)}
+.foot{margin-top:4px;font:400 10px/1.5 var(--font);color:#6b818d}
+.foot a{color:inherit}
+
+/* الحالة */
+#status{position:absolute;z-index:1100;left:50%;top:42%;transform:translate(-50%,-50%);width:min(320px,86vw);background:var(--panel);border-radius:16px;padding:18px;text-align:center;box-shadow:0 6px 28px rgba(16,48,63,.35);font:500 14px/1.7 var(--font)}
+#status[hidden]{display:none}
+#status .pb{height:6px;background:#e1eaef;border-radius:3px;margin-top:10px;overflow:hidden}
+#status .pb i{display:block;height:100%;width:0;background:var(--blue);transition:width .25s}
+#status button{margin-top:10px;border:0;background:var(--ink);color:#fff;font:700 14px var(--font);padding:9px 18px;border-radius:10px;cursor:pointer}
+
+/* النافذة المنبثقة */
+.pp h4{margin:0 0 6px;font:700 15px var(--font)}
+.pp .k{font:500 12.5px/1.7 var(--font);color:var(--ink2)}
+.pp .k b{color:var(--ink)}
+.bars{display:flex;gap:5px;align-items:flex-end;height:64px;margin-top:8px;direction:ltr}
+.bars div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font:500 9.5px var(--font);color:var(--ink2)}
+.bars i{display:block;width:100%;border-radius:4px 4px 0 0;background:var(--blue);min-height:2px}
+.bars em{font-style:normal;color:var(--ink);font-weight:700}
+</style>
+</head>
+<body>
+<div id="map" aria-label="خريطة توقعات الأمطار"></div>
+
+<div id="top">
+  <input id="q" type="search" placeholder="ابحث عن مدينة، مثل: المدينة المنورة" aria-label="ابحث عن مدينة" enterkeyhint="search">
+  <select id="model" aria-label="نموذج التوقعات">
+    <option value="ecmwf_ifs025">ECMWF</option>
+    <option value="gfs_seamless">GFS</option>
+    <option value="icon_seamless">ICON</option>
+  </select>
+</div>
+
+<div id="status" role="status"><span id="stxt">جاري تحميل التوقعات…</span><div class="pb"><i id="pbar"></i></div></div>
+
+<div id="bottom">
+  <button id="tag" hidden></button>
+  <section id="panel" aria-label="الشريط الزمني">
+    <div class="row">
+      <button id="play" aria-label="تشغيل"></button>
+      <div id="when">--<small id="mname">ECMWF</small></div>
+      <div class="seg" id="mode" role="group" aria-label="نوع العرض">
+        <button data-m="hour" class="on">كل ساعة</button>
+        <button data-m="acc">24 ساعة</button>
+      </div>
+      <button id="speed" aria-label="سرعة التشغيل">×1</button>
+    </div>
+    <div class="tl">
+      <input id="slider" type="range" min="0" max="1" value="0" aria-label="الوقت">
+      <div id="days"></div>
+    </div>
+    <div class="legend"><span>أقل</span><div class="bar"><canvas id="lg" width="320" height="10"></canvas></div><span id="unit">ملم/ساعة</span></div>
+    <div class="ticks" id="ticks"></div>
+    <div class="foot">التوقعات احتمالية وتقل دقتها كلما ابتعد الموعد، والله أعلم. خريطة © مساهمو <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> | بيانات: <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a></div>
+  </section>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script>
+(function(){
+'use strict';
+const $=s=>document.querySelector(s);
+const API='https://api.open-meteo.com/v1/forecast';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+/* ---------- الشبكة الجغرافية (المملكة بالكامل) ---------- */
+const G={latMin:16,lonMin:34.5,step:0.75,nLat:23,nLon:29};
+const latMax=G.latMin+G.step*(G.nLat-1), lonMax=G.lonMin+G.step*(G.nLon-1);
+const nPts=G.nLat*G.nLon;
+const pts=[];
+for(let i=0;i<G.nLat;i++)for(let j=0;j<G.nLon;j++)pts.push([+(G.latMin+i*G.step).toFixed(3),+(G.lonMin+j*G.step).toFixed(3)]);
+
+/* ---------- الحالة ---------- */
+let model='ecmwf_ifs025', mode='hour';
+let data=null, times=[], H=0, start=0, t=0;
+let playing=false, timer=null, speedIdx=0, loadId=0, raf=0;
+const SPEEDS=[1,3,6];
+const F=new Float32Array(nPts);
+
+/* ---------- التنسيق ---------- */
+const dayLong=new Intl.DateTimeFormat('ar-u-nu-latn',{weekday:'long',timeZone:'UTC'});
+const dayShort=new Intl.DateTimeFormat('ar-u-nu-latn',{weekday:'short',timeZone:'UTC'});
+const hourFmt=new Intl.DateTimeFormat('ar-u-nu-latn',{hour:'numeric',minute:'2-digit',hour12:true,timeZone:'UTC'});
+const dateFmt=new Intl.DateTimeFormat('ar-u-nu-latn',{day:'numeric',month:'long',timeZone:'UTC'});
+function parseT(s){const [d,h]=s.split('T');const [y,m,dd]=d.split('-').map(Number);const [hh,mm]=h.split(':').map(Number);return new Date(Date.UTC(y,m-1,dd,hh,mm));}
+
+/* ---------- الخريطة ---------- */
+const map=L.map('map',{zoomControl:false,attributionControl:false,minZoom:5,maxZoom:11,zoomSnap:0.5,maxBounds:[[8,28],[40,64]],maxBoundsViscosity:.7}).setView([24.3,40.0],6);
+L.control.zoom({position:'topleft'}).addTo(map);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,crossOrigin:true}).addTo(map);
+
+/* ---------- لوحة الألوان ---------- */
+const STOPS=[[0,170,215,255,0],[0.1,150,205,255,90],[0.5,90,160,250,150],[1.5,40,110,225,185],[3,30,185,185,200],[5,90,215,70,215],[9,250,230,40,225],[14,255,140,30,235],[20,225,40,40,240]];
+const LN=512;
+let LUT=new Uint8ClampedArray(LN*4), vmax=20;
+function buildLUT(){
+  const k=mode==='hour'?1:6; vmax=20*k;
+  for(let i=0;i<LN;i++){
+    const v=vmax*Math.pow(i/(LN-1),2)/k; // بوحدات الساعة
+    let a=STOPS[0],b=STOPS[STOPS.length-1];
+    for(let s=0;s<STOPS.length-1;s++){if(v<=STOPS[s+1][0]){a=STOPS[s];b=STOPS[s+1];break;}}
+    const f=b[0]===a[0]?0:Math.min(1,Math.max(0,(v-a[0])/(b[0]-a[0])));
+    for(let c=0;c<4;c++)LUT[i*4+c]=a[c+1]+(b[c+1]-a[c+1])*f;
+  }
+  // وسيلة الإيضاح
+  const lg=$('#lg'),x=lg.getContext('2d'),w=lg.width,im=x.createImageData(w,1);
+  for(let px=0;px<w;px++){const li=Math.min(LN-1,Math.round(Math.sqrt(px/(w-1))*(LN-1)));
+    for(let c=0;c<3;c++)im.data[px*4+c]=LUT[li*4+c];im.data[px*4+3]=255;}
+  x.putImageData(im,0,0);for(let y=1;y<10;y++)x.drawImage(lg,0,0,w,1,0,y,w,1);
+  const tk=$('#ticks');tk.innerHTML='';
+  [0.1,1,3,9,20].forEach(v=>{const sp=document.createElement('span');sp.textContent=v*k;sp.style.left=(Math.sqrt(v/20)*100)+'%';tk.appendChild(sp);});
+  $('#unit').textContent=mode==='hour'?'ملم/ساعة':'ملم/24 ساعة';
+}
+
+/* ---------- طبقة التظليل ---------- */
+const W=560;
+const mercY=la=>Math.log(Math.tan(Math.PI/4+la*Math.PI/360));
+const yTop=mercY(latMax), yBot=mercY(latMin());
+function latMin(){return G.latMin;}
+const spanLon=(lonMax-G.lonMin)*Math.PI/180;
+const Hh=Math.round(W*(yTop-yBot)/spanLon);
+const cv=document.createElement('canvas');cv.width=W;cv.height=Hh;
+const ctx=cv.getContext('2d');
+const rowI=new Int16Array(Hh), rowF=new Float32Array(Hh), colJ=new Int16Array(W), colF=new Float32Array(W);
+for(let y=0;y<Hh;y++){
+  const my=yTop-(y+0.5)/Hh*(yTop-yBot);
+  const lat=(2*Math.atan(Math.exp(my))-Math.PI/2)*180/Math.PI;
+  const g=Math.min(G.nLat-1.0001,Math.max(0,(lat-G.latMin)/G.step));
+  rowI[y]=Math.floor(g);rowF[y]=g-rowI[y];
+}
+for(let x=0;x<W;x++){
+  const g=Math.min(G.nLon-1.0001,Math.max(0,(x+0.5)/W*(G.nLon-1)));
+  colJ[x]=Math.floor(g);colF[x]=g-colJ[x];
+}
+const overlay=L.imageOverlay('data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==',[[G.latMin,G.lonMin],[latMax,lonMax]],{opacity:1,interactive:false}).addTo(map);
+
+function fillField(tt){
+  if(mode==='hour'){F.set(data.subarray(tt*nPts,(tt+1)*nPts));}
+  else{F.fill(0);for(let k=Math.max(0,tt-23);k<=tt;k++){const o=k*nPts;for(let p=0;p<nPts;p++)F[p]+=data[o+p];}}
+}
+function render(){
+  if(!data)return;
+  fillField(t);
+  const img=ctx.createImageData(W,Hh),d=img.data;let q=0;const nL=G.nLon;
+  for(let y=0;y<Hh;y++){
+    const a=rowI[y]*nL,b=a+nL,fy=rowF[y];
+    for(let x=0;x<W;x++){
+      const c=colJ[x],fx=colF[x];
+      const v=(F[a+c]*(1-fx)+F[a+c+1]*fx)*(1-fy)+(F[b+c]*(1-fx)+F[b+c+1]*fx)*fy;
+      let li=0;if(v>0)li=Math.min(LN-1,(Math.sqrt(v/vmax)*(LN-1))|0);
+      const o=li*4;d[q++]=LUT[o];d[q++]=LUT[o+1];d[q++]=LUT[o+2];d[q++]=LUT[o+3];
+    }
+  }
+  ctx.putImageData(img,0,0);
+  overlay.setUrl(cv.toDataURL('image/png'));
+}
+function updateWhen(){
+  const d=parseT(times[t]);
+  $('#when').firstChild.nodeValue=dayLong.format(d)+' '+hourFmt.format(d);
+  $('#when small').textContent=dateFmt.format(d)+' | '+$('#model').selectedOptions[0].textContent;
+  $('#slider').value=t;
+}
+function refresh(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;render();updateWhen();});}
+
+/* ---------- تحميل البيانات ---------- */
+async function getJSON(url,tries=4){
+  for(let i=0;i<tries;i++){
+    try{
+      const r=await fetch(url);
+      if(r.ok)return await r.json();
+      if(r.status===429||r.status>=500){await sleep(2000*(i+1));continue;}
+      const e=await r.json().catch(()=>({}));
+      const err=new Error(e.reason||('HTTP '+r.status));err.fatal=true;throw err;
+    }catch(err){if(err.fatal||i===tries-1)throw err;await sleep(1500*(i+1));}
+  }
+}
+function setStatus(html,pct,retry){
+  const s=$('#status');s.hidden=false;
+  s.innerHTML='<span id="stxt">'+html+'</span>'+(retry?'<br><button id="retry">إعادة المحاولة</button>':'<div class="pb"><i id="pbar" style="width:'+(pct||0)+'%"></i></div>');
+  const r=$('#retry');if(r)r.onclick=load;
+}
+function todayKey(){return new Date(Date.now()+3*3600e3).toISOString().slice(0,10);}
+
+async function load(){
+  const id=++loadId;stop();data=null;
+  const name=$('#model').selectedOptions[0].textContent;
+  setStatus('جاري تحميل توقعات '+name+'…',2);
+  const ckey='rain5:'+model;
+  try{
+    const c=JSON.parse(localStorage.getItem(ckey)||'null');
+    if(c&&Date.now()-c.ts<3*3600e3&&c.times[0].slice(0,10)===todayKey()&&c.vals.length===c.times.length*nPts){
+      times=c.times;H=times.length;data=Float32Array.from(c.vals);ready();return;
+    }
+  }catch(e){}
+  const CH=60,chunks=[];
+  for(let s=0;s<nPts;s+=CH)chunks.push(s);
+  let vals=null,done=0,next=0;
+  async function worker(){
+    while(next<chunks.length){
+      const base=chunks[next++],sl=pts.slice(base,base+CH);
+      const url=API+'?latitude='+sl.map(p=>p[0]).join(',')+'&longitude='+sl.map(p=>p[1]).join(',')+'&hourly=precipitation&models='+model+'&forecast_days=7&timezone=Asia%2FRiyadh';
+      const j=await getJSON(url);
+      if(id!==loadId)return;
+      const arr=Array.isArray(j)?j:[j];
+      if(!vals){times=arr[0].hourly.time;H=times.length;vals=new Float32Array(H*nPts);}
+      arr.forEach((o,k)=>{const P=o.hourly.precipitation;for(let tt=0;tt<H&&tt<P.length;tt++)vals[tt*nPts+base+k]=P[tt]||0;});
+      done++;setStatus('جاري تحميل توقعات '+name+'…',Math.round(done/chunks.length*100));
+    }
+  }
+  try{
+    await Promise.all([worker(),worker(),worker()]);
+    if(id!==loadId)return;
+    data=vals;
+    try{localStorage.setItem(ckey,JSON.stringify({ts:Date.now(),times,vals:Array.from(vals,v=>Math.round(v*20)/20)}));}catch(e){}
+    ready();
+  }catch(err){
+    if(id!==loadId)return;
+    setStatus('تعذّر تحميل البيانات: '+(err.message||'خطأ في الاتصال')+'<br>تأكد من الاتصال بالإنترنت ثم أعد المحاولة.',0,true);
+  }
+}
+
+function ready(){
+  $('#status').hidden=true;
+  const key=new Date(Date.now()+3*3600e3).toISOString().slice(0,13)+':00';
+  start=Math.max(0,times.indexOf(key));t=start;
+  const sl=$('#slider');sl.min=start;sl.max=H-1;sl.value=t;
+  buildDays();buildTag();render();updateWhen();
+}
+function buildDays(){
+  const box=$('#days');box.innerHTML='';const span=H-1-start;let lastPct=-100;
+  for(let i=start;i<H;i++){
+    const isMid=times[i].endsWith('T00:00');
+    if(i===start||isMid){
+      const pct=(i-start)/span*100;
+      if(pct-lastPct<10&&i!==start)continue;
+      if(i===start&&span>0&&!isMid){ /* اليوم الأول الجزئي */ }
+      const sp=document.createElement('span');sp.textContent=dayShort.format(parseT(times[i]));
+      sp.style.left=Math.min(96,Math.max(4,pct))+'%';box.appendChild(sp);lastPct=pct;
+    }
+  }
+}
+function findRainStart(){
+  for(let tt=start;tt<H;tt++){let c=0;const o=tt*nPts;for(let p=0;p<nPts;p++)if(data[o+p]>=0.3)c++;if(c>=3)return tt;}
+  return -1;
+}
+let rainIdx=-1;
+function buildTag(){
+  const tg=$('#tag');tg.hidden=false;rainIdx=findRainStart();
+  if(rainIdx<0){tg.textContent='لا أمطار مؤثرة متوقعة خلال الأيام القادمة والله أعلم';tg.style.background='#2c7a4b';return;}
+  tg.style.background='';
+  const same=times[rainIdx].slice(0,10)===times[start].slice(0,10);
+  const d=parseT(times[rainIdx]);
+  tg.textContent='توقعات الأمطار ابتداءً من '+(same?'اليوم':'يوم '+dayLong.format(d))+' والله أعلم';
+}
+
+/* ---------- التشغيل ---------- */
+const ICON_PLAY='<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
+const ICON_PAUSE='<svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>';
+function stop(){playing=false;clearInterval(timer);$('#play').innerHTML=ICON_PLAY;$('#play').setAttribute('aria-label','تشغيل');}
+function play(){
+  if(!data)return;playing=true;$('#play').innerHTML=ICON_PAUSE;$('#play').setAttribute('aria-label','إيقاف مؤقت');
+  clearInterval(timer);
+  timer=setInterval(()=>{t+=SPEEDS[speedIdx];if(t>H-1)t=start;refresh();},350);
+}
+$('#play').onclick=()=>playing?stop():play();
+$('#speed').onclick=()=>{speedIdx=(speedIdx+1)%SPEEDS.length;$('#speed').textContent='×'+SPEEDS[speedIdx];};
+$('#slider').oninput=e=>{t=+e.target.value;refresh();};
+$('#tag').onclick=()=>{if(rainIdx>=0&&data){t=rainIdx;refresh();}};
+$('#mode').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  mode=b.dataset.m;[...$('#mode').children].forEach(x=>x.classList.toggle('on',x===b));
+  buildLUT();refresh();
+};
+$('#model').onchange=e=>{model=e.target.value;load();};
+
+/* ---------- توقع نقطة محددة ---------- */
+async function showPoint(lat,lon,title){
+  const pop=L.popup({maxWidth:300}).setLatLng([lat,lon]).setContent('<div class="pp">جاري جلب التوقع…</div>').openOn(map);
+  try{
+    const j=await getJSON(API+'?latitude='+lat.toFixed(3)+'&longitude='+lon.toFixed(3)+'&hourly=precipitation&models='+model+'&forecast_days=7&timezone=Asia%2FRiyadh');
+    const P=j.hourly.precipitation,T=j.hourly.time,days={};let total=0,mx=0,mxT='';
+    P.forEach((v,i)=>{v=v||0;total+=v;const k=T[i].slice(0,10);days[k]=(days[k]||0)+v;if(v>mx){mx=v;mxT=T[i];}});
+    const keys=Object.keys(days),top=Math.max(1,...keys.map(k=>days[k]));
+    const bars=keys.map(k=>'<div><em>'+(days[k]>=0.1?days[k].toFixed(1):'0')+'</em><i style="height:'+Math.max(2,days[k]/top*38)+'px"></i>'+dayShort.format(parseT(k+'T00:00'))+'</div>').join('');
+    const nm=$('#model').selectedOptions[0].textContent;
+    pop.setContent('<div class="pp"><h4>'+(title||('الموقع '+lat.toFixed(2)+'، '+lon.toFixed(2)))+'</h4>'+
+      '<div class="k">إجمالي 7 أيام: <b>'+total.toFixed(1)+' ملم</b><br>'+
+      (mx>=0.1?'أعلى هطول: <b>'+mx.toFixed(1)+' ملم/ساعة</b> يوم '+dayLong.format(parseT(mxT))+' '+hourFmt.format(parseT(mxT)):'لا أمطار متوقعة في هذا الموقع')+
+      '<br>النموذج: '+nm+'</div><div class="bars" aria-label="إجمالي الهطول اليومي بالملم">'+bars+'</div></div>');
+  }catch(err){pop.setContent('<div class="pp">تعذّر جلب توقع هذا الموقع. حاول مرة أخرى.</div>');}
+}
+map.on('click',e=>showPoint(e.latlng.lat,e.latlng.lng));
+
+/* ---------- البحث عن مدينة ---------- */
+$('#q').addEventListener('keydown',async e=>{
+  if(e.key!=='Enter')return;
+  const q=e.target.value.trim();if(!q)return;
+  try{
+    const j=await getJSON('https://geocoding-api.open-meteo.com/v1/search?name='+encodeURIComponent(q)+'&count=1&language=ar&countryCode=SA');
+    const r=j.results&&j.results[0];
+    if(!r){e.target.setCustomValidity('لم أجد هذا المكان');e.target.reportValidity();e.target.setCustomValidity('');return;}
+    e.target.blur();map.flyTo([r.latitude,r.longitude],8,{duration:1});
+    map.once('moveend',()=>showPoint(r.latitude,r.longitude,r.name+(r.admin1?'، '+r.admin1:'')));
+  }catch(err){}
+});
+
+/* ---------- البداية ---------- */
+$('#play').innerHTML=ICON_PLAY;
+buildLUT();
+load();
+})();
+</script>
+</body>
+</html>
