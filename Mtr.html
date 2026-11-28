@@ -60,6 +60,16 @@ button{font-family:inherit;color:inherit}
 .foot{margin-top:4px;font:400 10px/1.5 var(--font);color:#6b818d}
 .foot a{color:inherit}
 
+.pl-wrap{pointer-events:none}
+.pl{position:absolute;left:0;top:0;white-space:nowrap;direction:rtl;color:#1f2f38;text-shadow:-1px -1px 0 #fff,1px -1px 0 #fff,-1px 1px 0 #fff,1px 1px 0 #fff,0 0 5px #fff}
+.pl i{position:absolute;left:-2.5px;top:-2.5px;width:5px;height:5px;border-radius:50%;background:#1f2f38;box-shadow:0 0 0 1.5px #fff}
+.pl span{position:absolute;left:6px;top:0;transform:translateY(-50%)}
+.pl.r0 span{font:700 14px var(--font)}
+.pl.r0 i{left:-3.5px;top:-3.5px;width:7px;height:7px}
+.pl.r1 span{font:500 12px var(--font)}
+.pl.r2 span{font:400 11px var(--font);color:#3b4e59}
+.pl.r2 i{width:4px;height:4px;left:-2px;top:-2px}
+
 /* الحالة */
 #status{position:absolute;z-index:1100;left:50%;top:42%;transform:translate(-50%,-50%);width:min(320px,86vw);background:var(--panel);border-radius:16px;padding:18px;text-align:center;box-shadow:0 6px 28px rgba(16,48,63,.35);font:500 14px/1.7 var(--font)}
 #status[hidden]{display:none}
@@ -109,7 +119,7 @@ button{font-family:inherit;color:inherit}
     </div>
     <div class="legend"><span>أقل</span><div class="bar"><canvas id="lg" width="320" height="10"></canvas></div><span id="unit">ملم/ساعة</span></div>
     <div class="ticks" id="ticks"></div>
-    <div class="foot">التوقعات احتمالية وتقل دقتها كلما ابتعد الموعد، والله أعلم. خريطة © مساهمو <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> | بيانات: <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a></div>
+    <div class="foot">التوقعات احتمالية وتقل دقتها كلما ابتعد الموعد، والله أعلم. خريطة © مساهمو <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> وCARTO | بيانات: <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a></div>
   </section>
 </div>
 
@@ -145,7 +155,7 @@ function parseT(s){const [d,h]=s.split('T');const [y,m,dd]=d.split('-').map(Numb
 /* ---------- الخريطة ---------- */
 const map=L.map('map',{zoomControl:false,attributionControl:false,minZoom:5,maxZoom:11,zoomSnap:0.5,maxBounds:[[8,28],[40,64]],maxBoundsViscosity:.7}).setView([24.3,40.0],6);
 L.control.zoom({position:'topleft'}).addTo(map);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,crossOrigin:true}).addTo(map);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:19,crossOrigin:true}).addTo(map);
 
 /* ---------- لوحة الألوان ---------- */
 const STOPS=[[0,170,215,255,0],[0.1,150,205,255,90],[0.5,90,160,250,150],[1.5,40,110,225,185],[3,30,185,185,200],[5,90,215,70,215],[9,250,230,40,225],[14,255,140,30,235],[20,225,40,40,240]];
@@ -361,6 +371,69 @@ $('#q').addEventListener('keydown',async e=>{
     map.once('moveend',()=>showPoint(r.latitude,r.longitude,r.name+(r.admin1?'، '+r.admin1:'')));
   }catch(err){}
 });
+
+/* ---------- أسماء المدن والقرى ---------- */
+const BASE=[
+['الرياض',24.7136,46.6753,0,9e6],['جدة',21.4858,39.1925,0,4e6],['مكة المكرمة',21.3891,39.8579,0,2e6],['المدينة المنورة',24.4672,39.6111,0,1.5e6],
+['الدمام',26.4207,50.0888,0,1.2e6],['الطائف',21.2703,40.4158,0,7e5],['تبوك',28.3835,36.5662,0,6e5],['بريدة',26.326,43.975,0,6e5],
+['حائل',27.5114,41.7208,0,5e5],['أبها',18.2164,42.5053,0,5e5],['جازان',16.8892,42.5511,0,4e5],['نجران',17.4917,44.1322,0,4e5],
+['ينبع',24.0895,38.0618,0,3e5],['سكاكا',29.9697,40.2064,0,3e5],['عرعر',30.9753,41.0381,0,2e5],['الباحة',20.0129,41.4677,0,1e5],
+['الهفوف',25.3647,49.5875,0,7e5],['حفر الباطن',28.4328,45.9708,0,3e5],['الجبيل',27.0046,49.6225,0,3e5],['الخبر',26.2794,50.2083,0,5e5],['خميس مشيط',18.3,42.7292,0,5e5],
+['الوجه',26.2325,36.4636,1,5e4],['ضباء',27.3514,35.6907,1,3e4],['العلا',26.6085,37.9232,1,5e4],['تيماء',27.6333,38.5333,1,3e4],['خيبر',25.6959,39.2933,1,4e4],
+['بدر',23.7833,38.7833,1,3e4],['رابغ',22.7986,39.0349,1,5e4],['القنفذة',19.1264,41.0789,1,8e4],['الليث',20.15,40.2667,1,5e4],['الخرج',24.1553,47.3346,1,3e5],
+['الدوادمي',24.5,44.4,1,6e4],['عنيزة',26.0842,43.9942,1,1.5e5],['الرس',25.8694,43.4973,1,1e5],['شقراء',25.2433,45.2519,1,3e4],['المجمعة',25.9,45.35,1,6e4],
+['وادي الدواسر',20.4725,44.7917,1,5e4],['القريات',31.3317,37.3428,1,1e5],['طريف',29.5,38.6667,1,3e4],['رفحاء',29.6269,43.4948,1,7e4],['دومة الجندل',29.8114,39.8672,1,3e4],
+['بقعاء',27.8917,42.4,1,3e4],['الخفجي',28.4391,48.4913,1,6e4],['رأس تنورة',26.6419,50.1586,1,7e4],['القطيف',26.5652,49.996,1,5e5],['أملج',25.0214,37.2685,1,3e4],
+['المهد',23.4833,40.8667,1,2e4],['الحناكية',24.85,40.5,1,2e4],['بلجرشي',19.85,41.55,1,2e4],['المخواة',19.7667,41.4167,1,2e4],['محايل عسير',18.5364,42.0511,1,8e4],
+['أحد رفيدة',18.2167,42.75,1,5e4],['صبيا',17.15,42.6233,1,6e4],['أبو عريش',16.9686,42.8317,1,6e4],['صامطة',16.5964,42.9433,1,5e4],['شرورة',17.4833,47.1,1,6e4],
+['الزلفي',26.2833,44.8,1,6e4],['السليل',20.4667,45.5667,1,3e4],['بيشة',19.9847,42.6005,1,2e5],['رنية',21.2667,42.85,1,3e4],['تربة',21.2147,41.6339,1,4e4],
+['خليص',22.1411,39.3125,1,3e4],['عسفان',21.9,39.35,1,1e4],['الجموم',21.6167,39.7,1,2e4],['ظهران الجنوب',17.6667,43.5,1,3e4],['تثليث',19.5333,43.5,1,2e4]
+];
+const places=new Map(), baseByName=new Map();
+BASE.forEach((b,i)=>{places.set('b'+i,{name:b[0],lat:b[1],lon:b[2],r:b[3],pop:b[4]});baseByName.set(b[0],[b[1],b[2]]);});
+const labelsLayer=L.layerGroup().addTo(map);
+const esc=x=>x.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function drawLabels(){
+  labelsLayer.clearLayers();
+  const z=map.getZoom(),maxR=z<6?0:(z<7.5?1:2);
+  const view=map.getBounds().pad(0.1),arr=[];
+  places.forEach(p=>{if(p.r<=maxR&&view.contains([p.lat,p.lon]))arr.push(p);});
+  arr.sort((a,c)=>a.r-c.r||(c.pop||0)-(a.pop||0));
+  const boxes=[];let n=0;
+  for(const p of arr){
+    const pt=map.latLngToContainerPoint([p.lat,p.lon]);
+    const w=p.name.length*(p.r===0?8.5:7)+8,h=p.r===0?20:17;
+    const x1=pt.x-5,x2=pt.x+6+w,y1=pt.y-h/2,y2=pt.y+h/2;
+    if(boxes.some(q=>x1<q[2]&&x2>q[0]&&y1<q[3]&&y2>q[1]))continue;
+    boxes.push([x1,y1,x2,y2]);
+    L.marker([p.lat,p.lon],{interactive:false,keyboard:false,icon:L.divIcon({className:'pl-wrap',iconSize:[0,0],html:'<div class="pl r'+p.r+'"><i></i><span>'+esc(p.name)+'</span></div>'})}).addTo(labelsLayer);
+    if(++n>=260)break;
+  }
+}
+const OVP=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
+const fetched=[];
+async function fetchPlaces(){
+  const z=map.getZoom(),level=z<7.5?1:2,view=map.getBounds();
+  if(fetched.some(f=>f.level>=level&&f.b.contains(view)))return;
+  const b=view.pad(0.35),types=level===1?'city|town':'city|town|village';
+  const q='[out:json][timeout:25];node["place"~"^('+types+')$"]["name:ar"]('+[b.getSouth(),b.getWest(),b.getNorth(),b.getEast()].map(v=>v.toFixed(3)).join(',')+');out qt '+(level===1?400:900)+';';
+  for(const ep of OVP){
+    try{
+      const r=await fetch(ep,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});
+      if(!r.ok)continue;
+      const j=await r.json();
+      (j.elements||[]).forEach(e=>{
+        const name=e.tags&&e.tags['name:ar'];if(!name)return;
+        const bn=baseByName.get(name);if(bn&&Math.abs(bn[0]-e.lat)<0.3&&Math.abs(bn[1]-e.lon)<0.3)return;
+        const pl=e.tags.place;places.set('o'+e.id,{name,lat:e.lat,lon:e.lon,r:pl==='city'?0:(pl==='town'?1:2),pop:parseInt(e.tags.population,10)||0});
+      });
+      fetched.push({b,level});drawLabels();return;
+    }catch(err){}
+  }
+}
+let d1,d2;
+map.on('moveend',()=>{clearTimeout(d1);d1=setTimeout(drawLabels,120);clearTimeout(d2);d2=setTimeout(fetchPlaces,700);});
+drawLabels();fetchPlaces();
 
 /* ---------- البداية ---------- */
 $('#play').innerHTML=ICON_PLAY;
