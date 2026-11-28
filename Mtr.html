@@ -20,6 +20,7 @@ html,body{height:100%;margin:0;background:#dfe9ee;font-family:var(--font);color:
 #map{position:absolute;inset:0;direction:ltr;background:#cfe3ee}
 .leaflet-tile-pane{filter:saturate(.7) brightness(1.04)}
 .leaflet-top{top:calc(66px + env(safe-area-inset-top,0px))}
+.leaflet-control-zoom a{width:42px!important;height:42px!important;line-height:42px!important;font-size:22px!important}
 .leaflet-control-zoom{border:none!important;box-shadow:0 1px 6px rgba(16,48,63,.25)!important}
 .leaflet-popup-content-wrapper{border-radius:14px;font-family:var(--font)}
 .leaflet-popup-content{direction:rtl;text-align:right;margin:12px 14px}
@@ -69,6 +70,8 @@ button{font-family:inherit;color:inherit}
 .pl.r1 span{font:500 12px var(--font)}
 .pl.r2 span{font:400 11px var(--font);color:#3b4e59}
 .pl.r2 i{width:4px;height:4px;left:-2px;top:-2px}
+.pl.r3 span{font:400 10.5px var(--font);color:#51636d}
+.pl.r3 i{width:3px;height:3px;left:-1.5px;top:-1.5px}
 
 /* الحالة */
 #status{position:absolute;z-index:1100;left:50%;top:42%;transform:translate(-50%,-50%);width:min(320px,86vw);background:var(--panel);border-radius:16px;padding:18px;text-align:center;box-shadow:0 6px 28px rgba(16,48,63,.35);font:500 14px/1.7 var(--font)}
@@ -153,7 +156,7 @@ const dateFmt=new Intl.DateTimeFormat('ar-u-nu-latn',{day:'numeric',month:'long'
 function parseT(s){const [d,h]=s.split('T');const [y,m,dd]=d.split('-').map(Number);const [hh,mm]=h.split(':').map(Number);return new Date(Date.UTC(y,m-1,dd,hh,mm));}
 
 /* ---------- الخريطة ---------- */
-const map=L.map('map',{zoomControl:false,attributionControl:false,minZoom:5,maxZoom:11,zoomSnap:0.5,maxBounds:[[8,28],[40,64]],maxBoundsViscosity:.7}).setView([24.3,40.0],6);
+const map=L.map('map',{zoomControl:false,attributionControl:false,minZoom:5,maxZoom:12,zoomSnap:0.5,bounceAtZoomLimits:false}).setView([24.3,40.0],6);
 L.control.zoom({position:'topleft'}).addTo(map);
 L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:19,crossOrigin:true}).addTo(map);
 
@@ -395,7 +398,7 @@ const labelsLayer=L.layerGroup().addTo(map);
 const esc=x=>x.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function drawLabels(){
   labelsLayer.clearLayers();
-  const z=map.getZoom(),maxR=z<6?0:(z<7.5?1:2);
+  const z=map.getZoom(),maxR=z<6?0:(z<7.5?1:(z<9.5?2:3));
   const view=map.getBounds().pad(0.1),arr=[];
   places.forEach(p=>{if(p.r<=maxR&&view.contains([p.lat,p.lon]))arr.push(p);});
   arr.sort((a,c)=>a.r-c.r||(c.pop||0)-(a.pop||0));
@@ -412,28 +415,89 @@ function drawLabels(){
 }
 const OVP=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
 const fetched=[];
+const RANK={city:0,town:1,village:2,hamlet:3};
+const LEVELS=[null,'city|town','city|town|village','city|town|village|hamlet'];
+const LIMITS=[0,700,1600,2200];
 async function fetchPlaces(){
-  const z=map.getZoom(),level=z<7.5?1:2,view=map.getBounds();
+  const z=map.getZoom(),level=z<7.5?1:(z<9.5?2:3),view=map.getBounds();
   if(fetched.some(f=>f.level>=level&&f.b.contains(view)))return;
-  const b=view.pad(0.35),types=level===1?'city|town':'city|town|village';
-  const q='[out:json][timeout:25];node["place"~"^('+types+')$"]["name:ar"]('+[b.getSouth(),b.getWest(),b.getNorth(),b.getEast()].map(v=>v.toFixed(3)).join(',')+');out qt '+(level===1?400:900)+';';
+  const b=view.pad(0.35);
+  const bb=[b.getSouth(),b.getWest(),b.getNorth(),b.getEast()].map(v=>v.toFixed(3)).join(',');
+  const q='[out:json][timeout:40];area["ISO3166-1"="SA"][admin_level=2]->.sa;node["place"~"^('+LEVELS[level]+')$"]["name"~"[ء-ي]"]('+bb+')(area.sa);out qt '+LIMITS[level]+';';
   for(const ep of OVP){
     try{
       const r=await fetch(ep,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});
       if(!r.ok)continue;
       const j=await r.json();
       (j.elements||[]).forEach(e=>{
-        const name=e.tags&&e.tags['name:ar'];if(!name)return;
+        const name=(e.tags&&(e.tags['name:ar']||e.tags.name))||'';if(!name)return;
         const bn=baseByName.get(name);if(bn&&Math.abs(bn[0]-e.lat)<0.3&&Math.abs(bn[1]-e.lon)<0.3)return;
-        const pl=e.tags.place;places.set('o'+e.id,{name,lat:e.lat,lon:e.lon,r:pl==='city'?0:(pl==='town'?1:2),pop:parseInt(e.tags.population,10)||0});
+        places.set('o'+e.id,{name,lat:e.lat,lon:e.lon,r:RANK[e.tags.place]||0,pop:parseInt(e.tags.population,10)||0});
       });
       fetched.push({b,level});drawLabels();return;
     }catch(err){}
   }
 }
+
+/* ---------- حدود المملكة: إخفاء ما حولها ---------- */
+map.createPane('mask').style.zIndex=450;
+function stitch(ways){
+  const key=p=>p.lat+','+p.lon,rings=[],pool=ways.map(w=>w.slice());
+  while(pool.length){
+    let ring=pool.shift(),changed=true;
+    while(changed&&key(ring[0])!==key(ring[ring.length-1])){
+      changed=false;
+      for(let i=0;i<pool.length;i++){
+        const w=pool[i],s0=key(w[0]),e0=key(w[w.length-1]),rs=key(ring[0]),re=key(ring[ring.length-1]);
+        if(s0===re)ring=ring.concat(w.slice(1));
+        else if(e0===re)ring=ring.concat(w.slice(0,-1).reverse());
+        else if(e0===rs)ring=w.slice(0,-1).concat(ring);
+        else if(s0===rs)ring=w.slice(1).reverse().concat(ring);
+        else continue;
+        pool.splice(i,1);changed=true;break;
+      }
+    }
+    rings.push(ring);
+  }
+  return rings;
+}
+const isClosed=r=>r.length>3&&r[0].lat===r[r.length-1].lat&&r[0].lon===r[r.length-1].lon;
+function decimate(r){
+  const out=[[r[0].lat,r[0].lon]];
+  for(let i=1;i<r.length-1;i++){const l=out[out.length-1];if(Math.abs(r[i].lat-l[0])+Math.abs(r[i].lon-l[1])>0.03)out.push([r[i].lat,r[i].lon]);}
+  out.push([r[0].lat,r[0].lon]);return out;
+}
+async function loadBorder(){
+  let rings=null;
+  try{rings=JSON.parse(localStorage.getItem('ksa-border1')||'null');}catch(e){}
+  if(!rings){
+    const q='[out:json][timeout:60];relation["ISO3166-1"="SA"]["admin_level"="2"];out geom qt;';
+    for(const ep of OVP){
+      try{
+        const r=await fetch(ep,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});
+        if(!r.ok)continue;
+        const j=await r.json(),rel=(j.elements||[])[0];if(!rel)continue;
+        const ways=rel.members.filter(m=>m.type==='way'&&m.role==='outer'&&m.geometry&&m.geometry.length>1).map(m=>m.geometry);
+        const rr=stitch(ways).filter(isClosed).map(decimate).filter(x=>x.length>6);
+        if(rr.length){rings=rr;try{localStorage.setItem('ksa-border1',JSON.stringify(rr));}catch(e){}break;}
+      }catch(err){}
+    }
+  }
+  if(!rings||!rings.length)return;
+  const world=[[-85,-179.9],[-85,179.9],[85,179.9],[85,-179.9]];
+  L.polygon([world].concat(rings),{pane:'mask',interactive:false,stroke:false,fillColor:'#dde7ec',fillOpacity:.94}).addTo(map);
+  rings.forEach(r=>L.polyline(r,{pane:'mask',interactive:false,color:'#6b4a35',weight:1.6,opacity:.9}).addTo(map));
+}
+
+/* إبقاء مركز الخريطة قرب المملكة دون تقييد التكبير */
+const LIM={latMin:13,latMax:35.5,lonMin:31,lonMax:58.5};
+function keepNear(){
+  const c=map.getCenter(),la=Math.min(LIM.latMax,Math.max(LIM.latMin,c.lat)),lo=Math.min(LIM.lonMax,Math.max(LIM.lonMin,c.lng));
+  if(la!==c.lat||lo!==c.lng)map.panTo([la,lo]);
+}
 let d1,d2;
-map.on('moveend',()=>{clearTimeout(d1);d1=setTimeout(drawLabels,120);clearTimeout(d2);d2=setTimeout(fetchPlaces,700);});
-drawLabels();fetchPlaces();
+map.on('moveend',()=>{keepNear();clearTimeout(d1);d1=setTimeout(drawLabels,120);clearTimeout(d2);d2=setTimeout(fetchPlaces,700);});
+drawLabels();fetchPlaces();loadBorder();
 
 /* ---------- البداية ---------- */
 $('#play').innerHTML=ICON_PLAY;
