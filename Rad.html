@@ -43,6 +43,8 @@ header input,header select{background:var(--bg);color:var(--tx);border:1px solid
 #cover{width:46px;height:46px;border-radius:10px;background:#1c2f4d;object-fit:cover;flex:none}
 .live{display:inline-block;width:8px;height:8px;border-radius:50%;background:#ff4d4d;margin-inline-end:6px;animation:b 1s infinite}
 @keyframes b{50%{opacity:.2}}
+.dark-tiles{filter:invert(1) hue-rotate(200deg) brightness(.85) contrast(.9) saturate(.7)}
+#cover[src=""],#cover:not([src]){display:none}
 .leaflet-popup-content-wrapper{background:var(--panel);color:var(--tx);border-radius:12px}
 .leaflet-popup-tip{background:var(--panel)}
 .pop button{margin-top:6px;width:100%;border:0;border-radius:8px;padding:8px;background:var(--ac);color:#05281d;font:inherit;font-weight:700}
@@ -76,7 +78,7 @@ header input,header select{background:var(--bg);color:var(--tx);border:1px solid
 var HOSTS=["https://de1.api.radio-browser.info","https://nl1.api.radio-browser.info","https://at1.api.radio-browser.info"];
 var $=function(i){return document.getElementById(i)};
 var audio=$("a"),map=L.map("map",{worldCopyJump:true,zoomControl:true,minZoom:2}).setView([25,30],3);
-L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",{attribution:"© OpenStreetMap © CARTO",subdomains:"abcd",maxZoom:12}).addTo(map);
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap",maxZoom:12,className:"dark-tiles"}).addTo(map);
 var cluster=L.markerClusterGroup({chunkedLoading:true,maxClusterRadius:45}).addTo(map);
 var all=[],shown=[],cur=null,favs=JSON.parse(localStorage.getItem("rfavs")||"[]"),mode="map",lang=false;
 function api(path){var i=0;return new Promise(function(res,rej){(function t(){if(i>=HOSTS.length)return rej();fetch(HOSTS[i++]+path).then(function(r){if(!r.ok)throw 0;return r.json()}).then(res).catch(t)})()})}
@@ -117,7 +119,8 @@ function toggleFav(s){favs=isFav(s)?favs.filter(function(x){return x.stationuuid
 function play(s){
  cur=s;audio.src=s.url_resolved;
  $("nm").textContent=s.name;$("info").textContent=s.country+" • جارٍ الاتصال...";
- $("cover").src=s.favicon&&s.favicon.indexOf("http")===0?s.favicon:"";
+ var cv=$("cover");cv.onerror=function(){cv.removeAttribute("src")};
+ if(s.favicon&&s.favicon.indexOf("http")===0)cv.src=s.favicon;else cv.removeAttribute("src");
  audio.play().catch(function(){$("info").textContent="تعذّر تشغيل هذه الإذاعة، جرّب أخرى"});
  api("/json/url/"+s.stationuuid).catch(function(){});
  list();
