@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>إذاعات العالم</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.Default.min.css">
+<style>
+:root{--bg:#0a1424;--panel:#101e33;--line:#ffffff18;--tx:#eaf1fb;--mut:#8ea5c2;--ac:#22e0a0;--ac2:#ffb020}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--tx);font-family:"Segoe UI",Tahoma,Arial,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+header{display:flex;gap:8px;align-items:center;padding:10px 12px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:18px;white-space:nowrap}
+header input,header select{background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font:inherit;font-size:14px;min-width:0}
+#q{flex:1;min-width:140px}
+#cs{max-width:150px}
+.tabs{display:flex;gap:6px}
+.tabs button{background:transparent;border:1px solid var(--line);color:var(--mut);border-radius:20px;padding:7px 14px;font:inherit;font-size:13px}
+.tabs button.on{background:var(--ac);color:#05281d;border-color:var(--ac);font-weight:700}
+#main{flex:1;position:relative;display:flex;min-height:0}
+#map{flex:1;background:#0b1830}
+#side{width:340px;background:var(--panel);border-inline-end:1px solid var(--line);overflow-y:auto;display:none}
+#side.open{display:block}
+.row{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer}
+.row:hover,.row.on{background:#ffffff0d}
+.row img,.ph{width:40px;height:40px;border-radius:8px;object-fit:cover;background:#1c2f4d;flex:none;display:grid;place-items:center}
+.row .t{flex:1;min-width:0}
+.row b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row small{color:var(--mut);font-size:12px}
+.fav{background:none;border:0;color:var(--mut);font-size:20px}
+.fav.on{color:var(--ac2)}
+.empty{padding:24px;color:var(--mut);text-align:center;font-size:14px}
+#status{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:900;background:var(--panel);border:1px solid var(--line);padding:8px 16px;border-radius:20px;font-size:13px;color:var(--mut)}
+#bar{display:flex;align-items:center;gap:12px;padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));background:var(--panel);border-top:1px solid var(--line)}
+#bar .t{flex:1;min-width:0}
+#bar b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bar small{color:var(--mut);font-size:12px}
+#pp{width:48px;height:48px;border-radius:50%;border:0;background:var(--ac);color:#05281d;font-size:20px;flex:none}
+#vol{width:100px;accent-color:var(--ac)}
+#cover{width:46px;height:46px;border-radius:10px;background:#1c2f4d;object-fit:cover;flex:none}
+.live{display:inline-block;width:8px;height:8px;border-radius:50%;background:#ff4d4d;margin-inline-end:6px;animation:b 1s infinite}
+@keyframes b{50%{opacity:.2}}
+.dark-tiles{filter:invert(1) hue-rotate(200deg) brightness(.85) contrast(.9) saturate(.7)}
+#cover[src=""],#cover:not([src]){display:none}
+.leaflet-popup-content-wrapper{background:var(--panel);color:var(--tx);border-radius:12px}
+.leaflet-popup-tip{background:var(--panel)}
+.pop button{margin-top:6px;width:100%;border:0;border-radius:8px;padding:8px;background:var(--ac);color:#05281d;font:inherit;font-weight:700}
+.marker-cluster div{background:#22e0a0cc;color:#05281d;font-weight:700}
+.marker-cluster{background:#22e0a044}
+@media(max-width:700px){#side{position:absolute;inset:auto 0 0 0;width:auto;max-height:55%;z-index:1000;border-top:1px solid var(--line)}#vol{display:none}#cs{max-width:110px}}
+</style>
+</head>
+<body>
+<header>
+<h1>📻 إذاعات العالم</h1>
+<input id="q" type="search" placeholder="ابحث باسم الإذاعة...">
+<select id="cs"><option value="">كل الدول</option></select>
+<div class="tabs"><button id="tm" class="on">الخريطة</button><button id="tf">⭐ المفضلة</button></div>
+</header>
+<div id="main">
+<div id="side"></div>
+<div id="map"></div>
+<div id="status">جارٍ تحميل الإذاعات...</div>
+</div>
+<div id="bar">
+<img id="cover" alt="">
+<div class="t"><b id="nm">اختر إذاعة من الخريطة</b><small id="info"></small></div>
+<input id="vol" type="range" min="0" max="1" step=".05" value=".8">
+<button id="pp">▶</button>
+</div>
+<audio id="a" preload="none"></audio>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.min.js"></script>
+<script>
+var HOSTS=["https://de1.api.radio-browser.info","https://nl1.api.radio-browser.info","https://at1.api.radio-browser.info"];
+var $=function(i){return document.getElementById(i)};
+var audio=$("a"),map=L.map("map",{worldCopyJump:true,zoomControl:true,minZoom:2}).setView([25,30],3);
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap",maxZoom:12,className:"dark-tiles"}).addTo(map);
+var cluster=L.markerClusterGroup({chunkedLoading:true,maxClusterRadius:45}).addTo(map);
+var all=[],shown=[],cur=null,favs=JSON.parse(localStorage.getItem("rfavs")||"[]"),mode="map",lang=false;
+function api(path){var i=0;return new Promise(function(res,rej){(function t(){if(i>=HOSTS.length)return rej();fetch(HOSTS[i++]+path).then(function(r){if(!r.ok)throw 0;return r.json()}).then(res).catch(t)})()})}
+function icon(){return L.divIcon({className:"",html:'<div style="width:14px;height:14px;border-radius:50%;background:#22e0a0;border:2px solid #fff;box-shadow:0 0 8px #22e0a0"></div>',iconSize:[14,14]})}
+function ok(s){return s.url_resolved&&(location.protocol!=="https:"||s.url_resolved.indexOf("https:")===0)}
+function esc(t){var d=document.createElement("div");d.textContent=t||"";return d.innerHTML}
+function load(){
+ api("/json/stations/search?has_geo_info=true&hidebroken=true&order=clickcount&reverse=true&limit=6000").then(function(d){
+  all=d.filter(ok);render();$("status").style.display="none";
+ }).catch(function(){$("status").textContent="تعذّر الاتصال بقاعدة الإذاعات، تأكد من الإنترنت وأعد تحميل الصفحة"});
+ api("/json/countries?order=name").then(function(c){c.filter(function(x){return x.stationcount>0}).forEach(function(x){var o=document.createElement("option");o.value=x.name;o.textContent=x.name+" ("+x.stationcount+")";$("cs").appendChild(o)})}).catch(function(){});
+}
+function render(){
+ var q=$("q").value.trim().toLowerCase(),c=$("cs").value;
+ shown=all.filter(function(s){return(!c||s.country===c)&&(!q||(s.name||"").toLowerCase().indexOf(q)>-1)});
+ cluster.clearLayers();
+ var ms=shown.map(function(s){var m=L.marker([s.geo_lat,s.geo_long],{icon:icon()});m.bindPopup('<div class="pop"><b>'+esc(s.name)+'</b><br><small>'+esc(s.country)+'</small><button>▶ تشغيل</button></div>');m.on("popupopen",function(e){e.popup.getElement().querySelector("button").onclick=function(){play(s)}});return m});
+ cluster.addLayers(ms);
+ if(c&&shown.length){map.fitBounds(L.latLngBounds(shown.map(function(s){return[s.geo_lat,s.geo_long]})),{padding:[40,40],maxZoom:7})}
+ list();
+}
+function list(){
+ var side=$("side"),items=mode==="fav"?favs:shown.slice(0,150);
+ side.className=(mode==="fav"||$("q").value||$("cs").value)?"open":"";
+ side.innerHTML="";
+ if(!items.length){side.innerHTML='<div class="empty">'+(mode==="fav"?"لم تضف مفضلة بعد. اضغط ☆ بجانب أي إذاعة.":"لا توجد نتائج")+'</div>';return}
+ items.forEach(function(s){
+  var r=document.createElement("div");r.className="row"+(cur&&cur.stationuuid===s.stationuuid?" on":"");
+  var im=s.favicon&&s.favicon.indexOf("http")===0?'<img src="'+esc(s.favicon)+'" onerror="this.outerHTML=\'<div class=ph>📻</div>\'">':'<div class="ph">📻</div>';
+  r.innerHTML=im+'<div class="t"><b>'+esc(s.name)+'</b><small>'+esc(s.country)+(s.tags?" • "+esc(s.tags.split(",")[0]):"")+'</small></div>';
+  var f=document.createElement("button");f.className="fav"+(isFav(s)?" on":"");f.textContent=isFav(s)?"★":"☆";
+  f.onclick=function(e){e.stopPropagation();toggleFav(s);list()};r.appendChild(f);
+  r.onclick=function(){play(s);map.setView([s.geo_lat,s.geo_long],Math.max(map.getZoom(),6))};
+  side.appendChild(r)});
+}
+function isFav(s){return favs.some(function(x){return x.stationuuid===s.stationuuid})}
+function toggleFav(s){favs=isFav(s)?favs.filter(function(x){return x.stationuuid!==s.stationuuid}):favs.concat([s]);localStorage.setItem("rfavs",JSON.stringify(favs))}
+function play(s){
+ cur=s;audio.src=s.url_resolved;
+ $("nm").textContent=s.name;$("info").textContent=s.country+" • جارٍ الاتصال...";
+ var cv=$("cover");cv.onerror=function(){cv.removeAttribute("src")};
+ if(s.favicon&&s.favicon.indexOf("http")===0)cv.src=s.favicon;else cv.removeAttribute("src");
+ audio.play().catch(function(){$("info").textContent="تعذّر تشغيل هذه الإذاعة، جرّب أخرى"});
+ api("/json/url/"+s.stationuuid).catch(function(){});
+ list();
+}
+audio.onplaying=function(){$("pp").textContent="⏸";$("info").innerHTML='<span class="live"></span>'+esc(cur.country)+" • مباشر"};
+audio.onpause=function(){$("pp").textContent="▶"};
+audio.onwaiting=function(){if(cur)$("info").textContent=cur.country+" • جارٍ التحميل..."};
+audio.onerror=function(){if(cur)$("info").textContent="هذه الإذاعة لا تعمل الآن، جرّب غيرها"};
+$("pp").onclick=function(){if(!audio.src)return;audio.paused?audio.play():audio.pause()};
+$("vol").oninput=function(){audio.volume=this.value};audio.volume=.8;
+var tmr;$("q").oninput=function(){clearTimeout(tmr);tmr=setTimeout(render,250)};
+$("cs").onchange=render;
+$("tm").onclick=function(){mode="map";$("tm").className="on";$("tf").className="";list()};
+$("tf").onclick=function(){mode="fav";$("tf").className="on";$("tm").className="";list()};
+load();
+</script>
+</body>
+</html>
