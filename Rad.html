@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>إذاعات العالم العربي</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07111f">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.Default.min.css">
+<style>
+:root{--bg:#07111f;--p1:#0d1b30;--p2:#13253f;--line:#ffffff14;--tx:#eef4fc;--mut:#8fa6c4;--ac:#1fe0a0;--ac2:#18b4ff;--gold:#ffc24b;--r:14px}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{font-family:Tajawal,"Segoe UI",Tahoma,sans-serif;background:var(--bg);color:var(--tx);display:flex;flex-direction:column;overflow:hidden}
+button,input{font-family:inherit}
+header{display:flex;align-items:center;gap:14px;padding:10px 16px;background:linear-gradient(180deg,#0f2038,var(--p1));border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px}
+.logo{width:42px;height:42px;border-radius:12px;background:linear-gradient(135deg,var(--ac),var(--ac2));display:grid;place-items:center;font-size:22px;box-shadow:0 4px 16px #1fe0a044}
+.brand h1{font-size:19px;font-weight:800;line-height:1.1}
+.brand small{color:var(--mut);font-size:12px}
+.search{flex:1;min-width:200px;position:relative}
+.search input{width:100%;background:var(--bg);border:1px solid var(--line);color:var(--tx);border-radius:12px;padding:11px 40px 11px 14px;font-size:15px;outline:none}
+.search input:focus{border-color:var(--ac)}
+.search span{position:absolute;right:13px;top:50%;transform:translateY(-50%);opacity:.6}
+.stat{display:flex;gap:16px}
+.stat div{text-align:center}
+.stat b{display:block;font-size:17px;color:var(--ac)}
+.stat small{font-size:11px;color:var(--mut)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:9px 14px;background:var(--p1);border-bottom:1px solid var(--line);scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chips.cats{padding-top:0}
+.chip{flex:none;border:1px solid var(--line);background:var(--p2);color:var(--mut);border-radius:30px;padding:7px 14px;font-size:13.5px;cursor:pointer;white-space:nowrap;transition:.15s}
+.chip:hover{color:var(--tx)}
+.chip.on{background:linear-gradient(135deg,var(--ac),var(--ac2));color:#04241b;font-weight:700;border-color:transparent}
+#main{flex:1;min-height:0;display:grid;grid-template-columns:400px 1fr}
+#side{display:flex;flex-direction:column;background:var(--p1);border-inline-end:1px solid var(--line);min-height:0}
+.tabs{display:flex;padding:8px;gap:6px;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;padding:9px;border:0;border-radius:10px;background:transparent;color:var(--mut);font-size:14px;font-weight:500;cursor:pointer}
+.tabs button.on{background:var(--p2);color:var(--tx);font-weight:700}
+#list{flex:1;overflow-y:auto}
+.row{display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line);cursor:pointer;transition:background .12s}
+.row:hover{background:#ffffff0a}
+.row.on{background:linear-gradient(90deg,#1fe0a01a,transparent)}
+.lg{width:46px;height:46px;border-radius:12px;background:var(--p2);display:grid;place-items:center;font-size:22px;flex:none;overflow:hidden;position:relative}
+.lg img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0}
+.row .t{flex:1;min-width:0}
+.row b{display:block;font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row small{color:var(--mut);font-size:12.5px}
+.tag{display:inline-block;background:#ffffff10;border-radius:6px;padding:1px 7px;margin-inline-start:6px;font-size:11px}
+.fav{background:none;border:0;color:var(--mut);font-size:21px;cursor:pointer;padding:4px}
+.fav.on{color:var(--gold)}
+.more{display:block;margin:12px auto;padding:9px 22px;border-radius:30px;border:1px solid var(--line);background:var(--p2);color:var(--tx);cursor:pointer}
+.empty{padding:40px 20px;text-align:center;color:var(--mut)}
+.eq{display:none;gap:2px;align-items:flex-end;height:16px;flex:none}
+.row.on .eq{display:flex}
+.eq i,.pl-eq i{width:3px;background:var(--ac);border-radius:2px;animation:eq 1s infinite ease-in-out}
+.eq i:nth-child(1),.pl-eq i:nth-child(1){height:60%}
+.eq i:nth-child(2),.pl-eq i:nth-child(2){height:100%;animation-delay:.2s}
+.eq i:nth-child(3),.pl-eq i:nth-child(3){height:75%;animation-delay:.4s}
+.paused .eq i,.paused .pl-eq i{animation-play-state:paused}
+@keyframes eq{50%{transform:scaleY(.3)}}
+#map{background:#0c1a2e;min-height:0}
+#toast{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:1200;background:var(--p2);border:1px solid var(--line);color:var(--tx);padding:9px 18px;border-radius:30px;font-size:13px;box-shadow:0 8px 24px #0008;display:none}
+.dark-tiles{filter:invert(1) hue-rotate(200deg) brightness(.82) contrast(.92) saturate(.65)}
+.leaflet-container{font-family:Tajawal,sans-serif}
+.leaflet-popup-content-wrapper{background:var(--p1);color:var(--tx);border-radius:14px;border:1px solid var(--line)}
+.leaflet-popup-tip{background:var(--p1)}
+.leaflet-popup-content{margin:12px 14px;text-align:center}
+.pop b{display:block;font-size:15px}
+.pop small{color:var(--mut)}
+.pop button{margin-top:8px;width:100%;border:0;border-radius:10px;padding:9px;background:linear-gradient(135deg,var(--ac),var(--ac2));color:#04241b;font-weight:800;cursor:pointer;font-size:14px}
+.marker-cluster-small,.marker-cluster-medium,.marker-cluster-large{background:#1fe0a033}
+.marker-cluster div{background:var(--ac)!important;color:#04241b;font-weight:800}
+#player{display:flex;align-items:center;gap:14px;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));background:linear-gradient(180deg,var(--p2),var(--p1));border-top:1px solid var(--line)}
+#player .lg{width:54px;height:54px;font-size:26px}
+#player .t{flex:1;min-width:0}
+#player b{display:block;font-size:16px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#player small{color:var(--mut);font-size:12.5px;display:flex;align-items:center;gap:7px}
+.dot{width:8px;height:8px;border-radius:50%;background:#ff4d5e;animation:bl 1.2s infinite}
+@keyframes bl{50%{opacity:.25}}
+.ctl{display:flex;align-items:center;gap:8px}
+.ib{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--p2);color:var(--tx);font-size:16px;cursor:pointer}
+#pp{width:54px;height:54px;border:0;font-size:22px;background:linear-gradient(135deg,var(--ac),var(--ac2));color:#04241b;box-shadow:0 4px 18px #1fe0a055}
+#vol{width:90px;accent-color:var(--ac)}
+#sl.on{color:var(--gold);border-color:var(--gold)}
+.pl-eq{display:flex;gap:2px;align-items:flex-end;height:14px}
+@media(max-width:820px){
+ #main{grid-template-columns:1fr;grid-template-rows:38% 1fr}
+ #map{order:-1}
+ #side{border-inline-end:0}
+ .stat,#vol{display:none}
+ header{padding:8px 12px;gap:8px}
+ .search{min-width:0;flex-basis:100%;order:3}
+ #player{gap:10px;padding-inline:12px}
+ .ib.hm{display:none}
+}
+</style>
+</head>
+<body>
+<header>
+ <div class="brand"><div class="logo">📻</div><div><h1>إذاعات العالم العربي</h1><small>بث مباشر من كل الوطن العربي</small></div></div>
+ <div class="search"><span>🔍</span><input id="q" type="search" placeholder="ابحث عن إذاعة أو قناة..."></div>
+ <div class="stat"><div><b id="sn">0</b><small>إذاعة</small></div><div><b id="sc">0</b><small>دولة</small></div></div>
+</header>
+<div class="chips" id="cc"></div>
+<div class="chips cats" id="ct"></div>
+<div id="main">
+ <div id="side">
+  <div class="tabs"><button id="ta" class="on">كل الإذاعات</button><button id="tf">⭐ المفضلة</button></div>
+  <div id="list"><div class="empty">جارٍ تحميل الإذاعات...</div></div>
+ </div>
+ <div id="map"></div>
+</div>
+<div id="toast"></div>
+<div id="player" class="paused">
+ <div class="lg" id="pl">📻</div>
+ <div class="t"><b id="nm">اختر إذاعة للاستماع</b><small id="info">من القائمة أو من الخريطة</small></div>
+ <input id="vol" type="range" min="0" max="1" step=".05" value=".85" title="الصوت">
+ <div class="ctl">
+  <button class="ib hm" id="sl" title="مؤقت النوم">⏲</button>
+  <button class="ib" id="nx" title="التالية">⏮</button>
+  <button class="ib" id="pp" title="تشغيل">▶</button>
+  <button class="ib" id="pv" title="السابقة">⏭</button>
+ </div>
+</div>
+<audio id="a" preload="none"></audio>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.min.js"></script>
+<script>
+var HOSTS=["https://de1.api.radio-browser.info","https://nl1.api.radio-browser.info","https://at1.api.radio-browser.info"];
+var AR=[["SA","السعودية",24,45],["EG","مصر",27,30],["AE","الإمارات",24,54],["KW","الكويت",29.3,47.5],["QA","قطر",25.3,51.2],["BH","البحرين",26,50.5],["OM","عُمان",21,57],["YE","اليمن",15.5,48],["IQ","العراق",33,44],["SY","سوريا",35,38],["LB","لبنان",33.9,35.8],["JO","الأردن",31,36.5],["PS","فلسطين",31.9,35.2],["SD","السودان",15.5,30],["LY","ليبيا",27,17],["TN","تونس",34,9],["DZ","الجزائر",28,2],["MA","المغرب",32,-6],["MR","موريتانيا",20,-10.5],["SO","الصومال",5,46],["DJ","جيبوتي",11.8,42.6],["KM","جزر القمر",-11.7,43.3]];
+var CATS=[["","الكل"],["quran","القرآن الكريم"],["news","أخبار"],["music","موسيقى وأغاني"],["sport","رياضة"],["talk","ثقافة وحوارات"],["other","عامة"]];
+var CN={};AR.forEach(function(a){CN[a[0]]=a})
+function flag(c){return String.fromCodePoint(127397+c.charCodeAt(0),127397+c.charCodeAt(1))}
+var $=function(i){return document.getElementById(i)};
+function esc(t){var d=document.createElement("div");d.textContent=t||"";return d.innerHTML}
+var audio=$("a"),all=[],seen={},view=[],cur=null,fc="",ft="",tab="all",shownN=80,favs=JSON.parse(localStorage.getItem("arfavs")||"[]");
+var map=L.map("map",{worldCopyJump:true,minZoom:2,zoomControl:true}).setView([26,30],4);
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap",maxZoom:12,className:"dark-tiles"}).addTo(map);
+var cluster=L.markerClusterGroup({chunkedLoading:true,maxClusterRadius:40,showCoverageOnHover:false}).addTo(map);
+function catOf(s){var x=((s.name||"")+" "+(s.tags||"")).toLowerCase();
+ if(/quran|qur'an|koran|قرآن|قران|تلاو|tilawa|islam|إسلام|اسلام/.test(x))return"quran";
+ if(/news|أخبار|اخبار|إخبار|akhbar/.test(x))return"news";
+ if(/sport|رياض|كرة|bein/.test(x))return"sport";
+ if(/music|pop|hits|song|أغاني|اغاني|طرب|oriental|dance|rap|rock|mix|fm/.test(x)&&!/talk/.test(x))return"music";
+ if(/talk|culture|ثقاف|برامج|حوار|podcast|story|قصص/.test(x))return"talk";
+ return"other"}
+function hash(t){var h=0;for(var i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))|0;return h}
+function add(arr,cc){var n=0;arr.forEach(function(s){
+ if(s.hls==1||!s.url_resolved||seen[s.stationuuid])return;
+ if(location.protocol==="https:"&&s.url_resolved.indexOf("https:")!==0)return;
+ var code=(s.countrycode||cc||"").toUpperCase(),lat=s.geo_lat,lon=s.geo_long;
+ if(lat==null||lon==null){var c=CN[code];if(!c)return;var h=hash(s.stationuuid);lat=c[2]+((h%200)/100-1)*1.4;lon=c[3]+(((h>>8)%200)/100-1)*1.4}
+ seen[s.stationuuid]=1;s._cc=code;s._lat=lat;s._lon=lon;s._cat=catOf(s);s._ar=(CN[code]||[0,s.country||""])[1];all.push(s);n++});
+ if(n)sched()}
+var tm;function sched(){clearTimeout(tm);tm=setTimeout(function(){buildChips();apply()},350)}
+function api(p){var i=0;return new Promise(function(res,rej){(function t(){if(i>=HOSTS.length)return rej();fetch(HOSTS[i++]+p).then(function(r){if(!r.ok)throw 0;return r.json()}).then(res).catch(t)})()})}
+function load(){var pend=AR.length+1,fin=function(){if(--pend<=0&&!all.length)$("list").innerHTML='<div class="empty">تعذّر الاتصال بقاعدة الإذاعات. تأكد من الإنترنت ثم حدّث الصفحة.</div>'};
+ AR.forEach(function(a){api("/json/stations/search?countrycode="+a[0]+"&hidebroken=true&order=clickcount&reverse=true&limit=600").then(function(d){add(d,a[0])}).catch(function(){}).then(fin)});
+ api("/json/stations/search?language=arabic&hidebroken=true&order=clickcount&reverse=true&limit=3000").then(function(d){add(d,"")}).catch(function(){}).then(fin)}
+function buildChips(){var cnt={};all.forEach(function(s){cnt[s._cc]=(cnt[s._cc]||0)+1});
+ var h='<button class="chip'+(fc?"":" on")+'" data-c="">🌍 كل الدول</button>';
+ var codes=AR.map(function(a){return a[0]}).filter(function(c){return cnt[c]});
+ codes.sort(function(a,b){return cnt[b]-cnt[a]});
+ codes.forEach(function(c){h+='<button class="chip'+(fc===c?" on":"")+'" data-c="'+c+'">'+flag(c)+" "+CN[c][1]+" ("+cnt[c]+")</button>"});
+ $("cc").innerHTML=h;
+ if(!$("ct").innerHTML){$("ct").innerHTML=CATS.map(function(c){return'<button class="chip'+(ft===c[0]?" on":"")+'" data-t="'+c[0]+'">'+c[1]+"</button>"}).join("")}
+ $("sn").textContent=all.length.toLocaleString("ar");$("sc").textContent=Object.keys(cnt).length.toLocaleString("ar")}
+$("cc").onclick=function(e){var b=e.target.closest(".chip");if(!b)return;fc=b.dataset.c;shownN=80;buildChips();apply(true)};
+$("ct").onclick=function(e){var b=e.target.closest(".chip");if(!b)return;ft=b.dataset.t;shownN=80;[].forEach.call($("ct").children,function(x){x.className="chip"+(x.dataset.t===ft?" on":"")});apply()};
+function isFav(s){return favs.indexOf(s.stationuuid)>-1}
+function apply(fit){var q=$("q").value.trim().toLowerCase();
+ view=all.filter(function(s){return(tab==="fav"?isFav(s):true)&&(!fc||s._cc===fc)&&(!ft||s._cat===ft)&&(!q||(s.name||"").toLowerCase().indexOf(q)>-1||(s.tags||"").toLowerCase().indexOf(q)>-1)});
+ cluster.clearLayers();
+ cluster.addLayers(view.map(function(s){var m=L.marker([s._lat,s._lon],{icon:L.divIcon({className:"",html:'<div style="width:14px;height:14px;border-radius:50%;background:#1fe0a0;border:2px solid #fff;box-shadow:0 0 10px #1fe0a0"></div>',iconSize:[14,14]})});
+  m.bindPopup('<div class="pop"><b>'+esc(s.name)+"</b><small>"+esc(s._ar)+'</small><button>▶ تشغيل</button></div>');
+  m.on("popupopen",function(e){e.popup.getElement().querySelector("button").onclick=function(){play(s)}});return m}));
+ if(fit&&view.length){map.fitBounds(L.latLngBounds(view.map(function(s){return[s._lat,s._lon]})),{padding:[40,40],maxZoom:fc?7:5})}
+ list()}
+function logo(s){var f=s._cc?flag(s._cc):"📻",i=s.favicon&&s.favicon.indexOf("http")===0?'<img loading="lazy" src="'+esc(s.favicon)+'" onerror="this.remove()">':"";return'<div class="lg">'+f+i+"</div>"}
+function list(){var box=$("list");box.innerHTML="";
+ if(!view.length){box.innerHTML='<div class="empty">'+(tab==="fav"?"لم تضف مفضلة بعد. اضغط ☆ بجانب أي إذاعة.":all.length?"لا توجد نتائج مطابقة":"جارٍ تحميل الإذاعات...")+"</div>";return}
+ var lab={};CATS.forEach(function(c){lab[c[0]]=c[1]});
+ view.slice(0,shownN).forEach(function(s){var r=document.createElement("div");r.className="row"+(cur&&cur.stationuuid===s.stationuuid?" on":"");
+  r.innerHTML=logo(s)+'<div class="t"><b>'+esc(s.name)+"</b><small>"+flag(s._cc||"UN")+" "+esc(s._ar)+'<span class="tag">'+lab[s._cat]+'</span></small></div><div class="eq"><i></i><i></i><i></i></div>';
+  var f=document.createElement("button");f.className="fav"+(isFav(s)?" on":"");f.textContent=isFav(s)?"★":"☆";
+  f.onclick=function(e){e.stopPropagation();var i=favs.indexOf(s.stationuuid);i>-1?favs.splice(i,1):favs.push(s.stationuuid);localStorage.setItem("arfavs",JSON.stringify(favs));tab==="fav"?apply():list()};
+  r.appendChild(f);r.onclick=function(){play(s);map.flyTo([s._lat,s._lon],Math.max(map.getZoom(),6),{duration:.8})};box.appendChild(r)});
+ if(view.length>shownN){var m=document.createElement("button");m.className="more";m.textContent="عرض المزيد ("+(view.length-shownN)+")";m.onclick=function(){shownN+=100;list()};box.appendChild(m)}}
+function toast(t){var e=$("toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(function(){e.style.display="none"},2600)}
+function play(s){cur=s;audio.src=s.url_resolved;$("nm").textContent=s.name;$("info").textContent=s._ar+" • جارٍ الاتصال...";
+ $("pl").innerHTML=(s._cc?flag(s._cc):"📻")+(s.favicon&&s.favicon.indexOf("http")===0?'<img src="'+esc(s.favicon)+'" onerror="this.remove()">':"");
+ audio.play().catch(function(){});
+ if("mediaSession" in navigator){navigator.mediaSession.metadata=new MediaMetadata({title:s.name,artist:s._ar,album:"إذاعات العالم العربي"});navigator.mediaSession.setActionHandler("nexttrack",function(){step(1)});navigator.mediaSession.setActionHandler("previoustrack",function(){step(-1)})}
+ list()}
+function step(d){if(!view.length)return;var i=cur?view.findIndex(function(s){return s.stationuuid===cur.stationuuid}):-1;i=(i+d+view.length)%view.length;play(view[i])}
+audio.onplaying=function(){$("pp").textContent="⏸";$("player").className="";$("info").innerHTML='<span class="dot"></span>مباشر • '+esc(cur._ar)};
+audio.onpause=function(){$("pp").textContent="▶";$("player").className="paused"};
+audio.onwaiting=function(){if(cur)$("info").textContent=cur._ar+" • جارٍ التحميل..."};
+audio.onerror=function(){if(cur){$("info").textContent="هذا البث لا يعمل حالياً";toast("تعذّر تشغيل هذه الإذاعة، جرّب التالية ⏮")}};
+$("pp").onclick=function(){if(!audio.src)return;audio.paused?audio.play():audio.pause()};
+$("nx").onclick=function(){step(1)};$("pv").onclick=function(){step(-1)};
+$("vol").oninput=function(){audio.volume=this.value};audio.volume=.85;
+var sT=null,sM=[0,15,30,60],sI=0;$("sl").onclick=function(){sI=(sI+1)%sM.length;clearTimeout(sT);if(sM[sI]){sT=setTimeout(function(){audio.pause();sI=0;$("sl").className="ib hm"},sM[sI]*60000);$("sl").className="ib hm on";toast("سيتوقف البث بعد "+sM[sI]+" دقيقة")}else{$("sl").className="ib hm";toast("تم إلغاء المؤقت")}};
+var qt;$("q").oninput=function(){clearTimeout(qt);qt=setTimeout(function(){shownN=80;apply()},250)};
+$("ta").onclick=function(){tab="all";$("ta").className="on";$("tf").className="";apply()};
+$("tf").onclick=function(){tab="fav";$("tf").className="on";$("ta").className="";apply()};
+document.querySelectorAll(".ctl .ib").forEach(function(b){});
+load();
+</script>
+</body>
+</html>
