@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>جدول الاستلامات</title>
+<meta name="claude:search" content="صفحة عربية لجدول استلامات الورديات بالتناوب بين ستة أشخاص. تختار اليوم بالتاريخ الهجري أو الميلادي فيظهر من يستلم من 6 إلى 2 ومن 2 إلى 6، وفيها جدول كامل لأي سنة هجرية. تشبه جدول مناوبات أو نوبات عمل.">
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--text:#16202a;--muted:#5d6b78;--line:#dde3e9;--accent:#0f766e;--accent2:#e7f4f2;--hl:#fff3c4;--head:#0f766e;--headtext:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1419;--card:#17202a;--text:#e8eef3;--muted:#93a3b1;--line:#2a3643;--accent:#2dd4bf;--accent2:#12312f;--hl:#4a3f12;--head:#134e4a;--headtext:#e8eef3}}
+:root[data-theme="dark"]{--bg:#0e1419;--card:#17202a;--text:#e8eef3;--muted:#93a3b1;--line:#2a3643;--accent:#2dd4bf;--accent2:#12312f;--hl:#4a3f12;--head:#134e4a;--headtext:#e8eef3}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Segoe UI",Tahoma,"Noto Naskh Arabic",Arial,sans-serif;line-height:1.5}
+.wrap{max-width:760px;margin:0 auto;padding:16px}
+h1{font-size:1.4rem;margin:8px 0 2px;text-align:center}
+.sub{text-align:center;color:var(--muted);font-size:.9rem;margin-bottom:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+.f{flex:1 1 90px;display:flex;flex-direction:column;gap:4px}
+label{font-size:.8rem;color:var(--muted)}
+select,input[type=date]{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font:inherit}
+button{padding:10px 14px;border:0;border-radius:10px;background:var(--accent);color:#fff;font:inherit;cursor:pointer}
+:root:not([data-theme="light"]) button{color:#06201e}
+.btns{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.btns button.alt{background:var(--accent2);color:var(--accent);border:1px solid var(--line)}
+.res h2{margin:0;font-size:1.15rem}
+.res .dates{color:var(--muted);font-size:.9rem;margin:2px 0 10px}
+.shift{display:flex;justify-content:space-between;align-items:center;background:var(--accent2);border-radius:10px;padding:12px 14px;margin-top:8px}
+.shift span{color:var(--muted);font-size:.9rem}
+.shift b{font-size:1.25rem;color:var(--accent)}
+.wrapt{overflow:hidden;border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;table-layout:fixed;background:var(--card)}
+th{background:var(--head);color:var(--headtext);padding:9px 3px;font-size:.75rem}
+td{padding:8px 3px;text-align:center;border-top:1px solid var(--line);font-size:.8rem}
+tr.sel td{background:var(--hl);font-weight:700}
+tr.today td:first-child{box-shadow:inset -4px 0 0 var(--accent)}
+tr.fri td:nth-child(1){color:var(--accent);font-weight:700}
+.tbl{overflow:visible}
+.note{color:var(--muted);font-size:.8rem;text-align:center;margin:8px 0}
+@media print{.noprint{display:none}.tbl{max-height:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>جدول الاستلامات</h1>
+
+<div class="card noprint">
+  <div class="row">
+    <div class="f"><label for="hd">اليوم</label><select id="hd"></select></div>
+    <div class="f" style="flex-grow:2"><label for="hm">الشهر الهجري</label><select id="hm"></select></div>
+    <div class="f"><label for="hy">السنة</label><select id="hy"></select></div>
+  </div>
+  <button id="today" style="width:100%;margin-top:10px">الرجوع إلى اليوم</button>
+</div>
+
+<div class="card res" id="res"></div>
+
+<div class="card">
+  <div class="row noprint">
+    <div class="f"><label for="ty">السنة</label><select id="ty"></select></div>
+    <div class="f" style="flex-grow:2"><label for="tm">الشهر</label><select id="tm"></select></div>
+  </div>
+  <div class="wrapt tbl">
+    <table>
+      <thead><tr><th>اليوم</th><th>التاريخ الهجري</th><th>الميلادي</th><th>استلام 6 - 2</th><th>استلام 2 - 6</th></tr></thead>
+      <tbody id="tb"></tbody>
+    </table>
+  </div>
+  <div class="note">التواريخ الهجرية حسب تقويم أم القرى</div>
+</div>
+</div>
+
+<script>
+var NAMES=['عبد العزيز','عبد الله','نايف','ماجد','خالد','عثمان'];
+var DAYS=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+var HM=['محرم','صفر','ربيع الأول','ربيع الآخر','جمادى الأولى','جمادى الآخرة','رجب','شعبان','رمضان','شوال','ذو القعدة','ذو الحجة'];
+var DAY=864e5, ANCHOR=Date.UTC(2026,11,18); // 1448/7/9 هـ = الجمعة
+var fmt=new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn',{year:'numeric',month:'numeric',day:'numeric',timeZone:'UTC'});
+var cache=[],map={};
+for(var t=Date.UTC(2024,6,1);t<=Date.UTC(2030,11,31);t+=DAY){
+  var y,m,d,ps=fmt.formatToParts(new Date(t));
+  ps.forEach(function(p){if(p.type==='year')y=parseInt(p.value);if(p.type==='month')m=parseInt(p.value);if(p.type==='day')d=parseInt(p.value)});
+  cache.push({t:t,y:y,m:m,d:d});map[y+'-'+m+'-'+d]=t;
+}
+var YEARS=[1446,1447,1448,1449,1450,1451];
+function info(t){var n=Math.round((t-ANCHOR)/DAY);return{a:NAMES[((n%6)+6)%6],b:NAMES[(((n-1)%6)+6)%6]}}
+function hij(t){var i=Math.round((t-cache[0].t)/DAY);return cache[i]}
+function gs(t){var D=new Date(t);return D.getUTCDate()+'/'+(D.getUTCMonth()+1)+'/'+D.getUTCFullYear()+'م'}
+function iso(t){return new Date(t).toISOString().slice(0,10)}
+function monthLen(y,m){var c=0;for(var i=0;i<cache.length;i++)if(cache[i].y===y&&cache[i].m===m)c++;return c}
+var now=new Date(),TODAY=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate());
+var sel=TODAY,$=function(i){return document.getElementById(i)};
+function opts(el,arr,val){el.innerHTML=arr.map(function(o){return '<option value="'+o[0]+'"'+(o[0]==val?' selected':'')+'>'+o[1]+'</option>'}).join('')}
+function setSel(t,keepTable){
+  if(t<cache[0].t)t=cache[0].t;if(t>cache[cache.length-1].t)t=cache[cache.length-1].t;
+  sel=t;var h=hij(t);
+  opts($('hy'),YEARS.map(function(y){return[y,y+'هـ']}),h.y);
+  opts($('hm'),HM.map(function(n,i){return[i+1,n]}),h.m);
+  var L=monthLen(h.y,h.m),ds=[];for(var i=1;i<=L;i++)ds.push([i,i+' . '+DAYS[new Date(map[h.y+'-'+h.m+'-'+i]).getUTCDay()]]);opts($('hd'),ds,h.d);
+  var inf=info(t);
+  $('res').innerHTML='<h2>'+DAYS[new Date(t).getUTCDay()]+(t===TODAY?' (اليوم)':'')+'</h2><div class="dates">'+h.d+' '+HM[h.m-1]+' '+h.y+'هـ — '+gs(t)+'</div>'+
+   '<div class="shift"><span>استلام من 6 إلى 2</span><b>'+inf.a+'</b></div><div class="shift"><span>استلام من 2 إلى 6</span><b>'+inf.b+'</b></div>';
+  if(!window.tinit){window.tinit=1;$('ty').value=h.y;fillMonths();$('tm').value=h.m}
+  buildTable();
+}
+function fromH(){
+  var y=+$('hy').value,m=+$('hm').value,d=+$('hd').value,L=monthLen(y,m);if(d>L)d=L;
+  setSel(map[y+'-'+m+'-'+d]);
+}
+function fillMonths(){opts($('tm'),[[0,'كل السنة']].concat(HM.map(function(n,i){return[i+1,n]})),$('tm').value||0)}
+function buildTable(){
+  var y=+$('ty').value,m=+$('tm').value,h=[];
+  cache.forEach(function(c){if(c.y===y&&(m===0||c.m===m)){
+    var D=new Date(c.t).getUTCDay(),inf=info(c.t);
+    h.push('<tr data-t="'+c.t+'" class="'+(c.t===sel?'sel ':'')+(c.t===TODAY?'today ':'')+(D===5?'fri':'')+'"><td>'+DAYS[D]+'</td><td>'+c.d+' '+HM[c.m-1]+(m===0?'':'')+'</td><td>'+gs(c.t)+'</td><td>'+inf.a+'</td><td>'+inf.b+'</td></tr>');
+  }});
+  $('tb').innerHTML=h.join('');
+}
+opts($('ty'),YEARS.map(function(y){return[y,y+'هـ']}),1448);
+$('ty').value=1448;$('tm').innerHTML='';fillMonths();
+['hy','hm','hd'].forEach(function(i){$(i).onchange=fromH});
+$('ty').onchange=function(){buildTable()};$('tm').onchange=function(){buildTable()};
+$('today').onclick=function(){setSel(TODAY)};
+setSel(TODAY);
+</script>
+</body>
+</html>
